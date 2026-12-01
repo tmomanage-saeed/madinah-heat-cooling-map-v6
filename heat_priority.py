@@ -19,7 +19,8 @@ Method (30 m analysis grid, same pixel size as the heat data)
     Land cover         : Sentinel-2 Feb 2026 10 m classes (../maps/lulc_madinah.tif): built-up 1, open land 1,
                          vegetation = its measured surface heat / that of built-up + open land (lower score)
     Missing tree shade : 1 - tree canopy (Meta/WRI) / OSM green share within ~75 m (30 % = fully shaded)
-  The share of each 30 m cell already under existing tree canopy is cut from the priority.
+  The share of each 30 m cell already green (existing tree canopy or Sentinel-2 vegetation) is cut from the priority;
+  on the rest of the cell the land cover score is 1 (built-up = open land), so vegetation is not counted twice.
   Classes by share of street length: Critical = top 5 %, Very High 85-95 %, High 65-85 %, Moderate 40-65 %, Low < 40 %.
   Check: land cover of every heat and priority class (stored as d["lulc"]). No new trees are planned or shown.
 RUN: "C:\\Program Files\\ArcGIS\\Pro\\bin\\Python\\envs\\arcgispro-py3\\python.exe" -I heat_priority.py
@@ -175,14 +176,16 @@ vshare = uniform_filter(VEG, GREEN_WIN)                 # vegetation share withi
 _pv = inside & (VEG >= 0.9); _pn = inside & (VEG <= 0.1)
 VEG_SCORE = round(float(H[_pv].mean() / H[_pn].mean()), 2)
 LC = np.clip(BLT + OTH + VEG * VEG_SCORE + (1 - LVAL), 0, 1).astype(np.float32)
+LCR = np.ones_like(LC)   # land cover score of the not-green part of each cell (built-up = open land = 1); vegetation is cut below
 log(f"Land cover score: built-up 1, open land 1, vegetation {VEG_SCORE} (heat {H[_pv].mean():.3f} vs {H[_pn].mean():.3f}, "
     f"{_pv.sum()} / {_pn.sum()} pure cells)")
 log(f"LULC: covers {(LVAL * mask).sum() * PIX * PIX / 1e6:.1f} km2 of the boundary; vegetation {(VEG * mask).sum() * PIX * PIX / 1e6:.1f} km2, "
     f"built-up {(BLT * mask).sum() * PIX * PIX / 1e6:.1f} km2, other {(OTH * mask).sum() * PIX * PIX / 1e6:.1f} km2")
 
-P = np.where(inside, W_HEAT * H + W_LCC * LC + W_SENS * S + W_PED * Wk + W_SHADE * D, 0).astype(np.float32)
-# exclude the area already under existing tree canopy: priority applies only to the unshaded part of each 30 m cell
-FC = np.clip(can_m2 / (PIX * PIX), 0, 1)
+P = np.where(inside, W_HEAT * H + W_LCC * LCR + W_SENS * S + W_PED * Wk + W_SHADE * D, 0).astype(np.float32)
+# exclude what is already green, the same way for both sources: the share of each 30 m cell under existing tree
+# canopy (Meta/WRI) or Sentinel-2 vegetation is cut from the priority ("Restricted" in a weighted overlay).
+FC = np.clip(np.maximum(can_m2 / (PIX * PIX), VEG), 0, 1)
 P = (P * (1 - FC)).astype(np.float32)
 OPEN = np.where(inside, 1 - FC, 0)          # not-yet-green share of each cell (for areas)
 
@@ -235,7 +238,7 @@ brk = np.percentile(sP, BRK_PCT)
 C = np.where(inside, np.digitize(P, brk) + 1, 0).astype(np.uint8)
 log("Breaks " + ", ".join(f"{b:.3f}" for b in brk) + f"  (street samples {len(sP)})")
 for c in range(5, 0, -1): log(f"  {LBL[c]:<10} {OPEN[C == c].sum() * PIX * PIX / 1e6:7.1f} km2 (unshaded)")
-log(f"  existing canopy excluded {(FC * inside).sum() * PIX * PIX / 1e6:.1f} km2")
+log(f"  existing canopy + vegetation excluded {(FC * inside).sum() * PIX * PIX / 1e6:.1f} km2")
 
 # ---------------- check against Sentinel-2 land cover (v6) ----------------
 # 1) the heat map: vegetated ground should be cooler; 2) the priority: the top classes should be built-up, not green
@@ -353,7 +356,7 @@ lk = {}
 for k, arr, sc_, res in [("h", heat, 1, "near"), ("s", S, 100, "bilinear"), ("w", Wk, 100, "bilinear"),
                          ("d", D, 100, "bilinear"), ("p", P, 250, "bilinear"), ("c", C, 1, "near"),
                          ("e", np.maximum(can_share, gshare), 100, "bilinear"), ("f", FC, 100, "bilinear"),
-                         ("l", LC, 100, "bilinear"), ("b", BLT, 100, "bilinear"), ("q", VEG, 100, "bilinear"), ("o", OTH, 100, "bilinear")]:
+                         ("l", LCR, 100, "bilinear"), ("b", BLT, 100, "bilinear"), ("q", VEG, 100, "bilinear"), ("o", OTH, 100, "bilinear")]:
     a, g = look(arr, res)
     b = np.where(a < 0, 255, np.clip(np.round(a * sc_), 0, 254)).astype(np.uint8)
     lk[k] = base64.b64encode(b.tobytes()).decode()
@@ -387,6 +390,9 @@ st["cpi_km2"] = {str(c): round(float(OPEN[C == c].sum() * PIX * PIX / 1e6), 1) f
 st["veg_km2"] = round(float((VEG * inside).sum() * PIX * PIX / 1e6), 1)
 st["built_km2"] = round(float((BLT * inside).sum() * PIX * PIX / 1e6), 1)
 st["canopy_excluded_km2"] = round(float((FC * inside).sum() * PIX * PIX / 1e6), 1)
+st["green_cut"] = {"canopy_km2": round(float((np.clip(can_m2 / (PIX * PIX), 0, 1) * inside).sum() * PIX * PIX / 1e6), 1),
+                   "veg_km2": round(float((VEG * inside).sum() * PIX * PIX / 1e6), 1),
+                   "total_km2": round(float((FC * inside).sum() * PIX * PIX / 1e6), 1)}
 st["cpi_counts"] = {str(c): int((C == c).sum()) for c in range(1, 6)}
 st["cpi_breaks"] = [round(float(b), 3) for b in brk]
 st["heat_km2"] = {str(int(k)): round(float(((heat == k) & mask).sum() * PIX * PIX / 1e6), 1) for k in range(1, 8)}
@@ -403,7 +409,7 @@ for k_, lst_ in _mv.items():
 for f in d["sites"]["features"]:
     lon, lat = f["geometry"]["coordinates"]; x, y, _ = to_utm.TransformPoint(lon, lat); r_, c_ = px(x, y)
     pr = f["properties"]; pr["c"] = int(C[r_, c_]) or 1; pr["h"] = int(heat[r_, c_])
-    pr["v"] = round(float(P[r_, c_]), 3); pr["s"] = round(float(S[r_, c_]), 2); pr["p"] = round(float(Wk[r_, c_]), 2); pr["sh"] = round(float(D[r_, c_]), 2); pr["lc"] = round(float(LC[r_, c_]), 2)
+    pr["v"] = round(float(P[r_, c_]), 3); pr["s"] = round(float(S[r_, c_]), 2); pr["p"] = round(float(Wk[r_, c_]), 2); pr["sh"] = round(float(D[r_, c_]), 2); pr["lc"] = round(float(LCR[r_, c_]), 2)
     pr["score"] = round(pr["v"] * 100, 1)       # v5: score = this map's priority at the site (was the v3 CPI score)
 # top 40 lists and counts per category from the merged places
 _F = d["sites"]["features"]

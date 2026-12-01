@@ -48,17 +48,17 @@ Every layer follows the real 30 m heat pixels, real streets and real buildings. 
 | 2 | Places people use | 15 % | Same destinations and weights as the movement (OSM + Overture: mosques and schools 3, bus / rail and malls 2.5, parks 1.5, shops / hotels / services 1, Masjid an-Nabawi 10), within 300 m |
 | 3 | Where people walk | 15 % | Pedestrian movement v5 (percentile rank, above). It is potential movement from walking access, not counted people |
 | 4 | Missing shade | 10 % | 1 − tree canopy (Meta/WRI 1 m) / OSM green share within about 75 m (30 % = fully shaded) |
-| 5 | Land cover | 25 % | Sentinel-2 land cover, 10 m: built-up 1, open land (bare, rock, sand) 1, vegetation 0.66 |
+| 5 | Land cover | 25 % | Sentinel-2 land cover, 10 m: built-up 1, open land (bare, rock, sand) 1; vegetation is cut out (below) |
 | = | Cooling priority | | All five combined on a 30 m grid |
 
 - **Why these weights (client methodology):** temperature and land cover together are 60 %, so hot open land is found as well as built-up areas, even where few people are today. Places and movement are 30 %. Missing shade is kept at 10 % so vegetation, already in the land cover, is not counted twice.
-- **Vegetation score 0.66** is taken from the data, not chosen by hand: the mean surface heat score of pure vegetation cells (90 % or more vegetation) is 0.484, and that of pure built-up / open cells is 0.732; 0.484 / 0.732 = 0.66.
-- **Existing tree canopy** (10.5 km²) is cut from the priority, as before.
+- **Already green is cut out, the same way for both sources:** the share of each 30 m cell under existing tree canopy (Meta/WRI, 10.5 km²) or Sentinel-2 vegetation (41.9 km²), together 43.6 km², is removed from the priority. This is the "Restricted" class of a weighted overlay: these areas already cool themselves. Before this change only the tree canopy was cut and vegetation got a lower land cover score (0.66), so green land was treated in two different ways.
+- On the part of each cell that is left, the land cover score is 1 (built-up = open land, as in the methodology). Vegetation is therefore not counted twice. Note: because built-up and open land score the same, the 25 % land cover weight now acts through the vegetation cut; within the remaining land it adds the same 25 points everywhere.
 - **Classes** are set by share of street length: Critical is the top 5 %, Very High 85–95 %, High 65–85 %, Moderate 40–65 %, Low below 40 %.
-- **Result:** Critical 16.7 km², Very High 34.4 km², High 82.5 km², Moderate 225.9 km², Low 293.8 km² (area not under existing canopy).
+- **Result:** Critical 16.8 km², Very High 34.7 km², High 83.1 km², Moderate 230.3 km², Low 255.3 km² (area not already green).
 - **Checks against the land cover** (shown in "Why these numbers?"):
   - The heat map agrees with the land cover: the two coolest heat classes are 82 % vegetation, the hottest classes only 1.7 %; heat vs. green share correlation −0.48.
-  - Critical + Very High areas are 80.7 % built-up, 18.8 % open land and 0.5 % vegetation.
+  - Critical + Very High areas are 81.0 % built-up, 19.0 % open land and 0.0 % vegetation.
 - **Land cover layer colours** (ESA WorldCover palette): built-up #FA0000, open land #B4B4B4, vegetation #006400; drawn at 40 % transparency.
 - **Places list and chips** = OSM + Overture (719 mosques, 122 schools, 47 bus / rail stops, 89 malls, 75 parks, 3,242 shops, hotels and services). Each place's score is this map's priority at its location × 100.
 - **Colours:** Critical is #A50026.

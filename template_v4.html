@@ -379,7 +379,7 @@ function applyLayer(){if(!m1Ready)return;
 function renderLegend1(){const x=layerOn;let h='';
   if(x==='heat')h=`<h4>Land surface temperature</h4>${[7,6,5,4,3,2,1].map(k=>`<div class="lg"><span class="sw" style="background:${HEAT_COL[k]}"></span>${HEAT_LBL(k)}</div>`).join('')}`;
   else if(x==='prio')h=`<h4>Cooling priority</h4>${[5,4,3,2,1].map(k=>`<div class="lg"><span class="sw" style="background:${CPI_COL[k]}"></span>${CPI_LBL[k]}</div>`).join('')}`;
-  else if(x==='lcc')h=`<h4>Land cover (Sentinel-2)</h4>${[['#b4b4b4','Open land (bare, rock, sand)',1],['#fa0000','Built-up',1],['#006400','Vegetation',P.veg_score]].map(([c,l,v])=>`<div class="lg"><span class="sw" style="background:${c}"></span>${l} · score ${fmt(v,2)}</div>`).join('')}`;
+  else if(x==='lcc')h=`<h4>Land cover (Sentinel-2)</h4>${[['#b4b4b4','Open land (bare, rock, sand) · score 1'],['#fa0000','Built-up · score 1'],['#006400','Vegetation · cut out (already green)']].map(([c,l])=>`<div class="lg"><span class="sw" style="background:${c}"></span>${l}</div>`).join('')}`;
   else if(x){const st=STEPS.find(z=>z.k===x);h=`<h4>${st.t}</h4><div class="ramp" style="background:${st.sw}"></div><div class="rampl"><span>${x==='walk'?'few people':'low'}</span><span>${x==='walk'?'many':'high'}</span></div>`+(x==='walk'?`<div class="lg"><span class="sw l" style="background:#ffffff88;height:1px"></span>Street (all of Madinah)</div><div class="lg"><span class="sw l" style="background:#fff7d6"></span>Busy street</div><div class="lg"><span class="sw l" style="background:#7dd3fc"></span>Footpath / pedestrian way</div>`:'')}
   const cats=Object.entries(CAT).filter(([k])=>cat1On.has(k));
   $('lg1').innerHTML=h+`${h?'<div class="sep"></div>':''}${etOn?`<div class="lg"><span class="sw c" style="background:#14532d;border:1px solid #86efac"></span>🌲 Existing tree canopy (${fmt(ET.n)})</div>`:''}
@@ -455,7 +455,7 @@ function applyUmbFilter(){return;const f=['all',['in',['get','e'],['literal',[..
     <tr><td>Land surface temperature</td><td>Satellite map of Madinah (30 m)</td></tr>
     <tr><td>Weights ${W.heat} / ${W.places} / ${W.walking} / ${W.shade} / ${W.lcc}</td><td>Surface temperature, places people use, pedestrian movement, missing shade, land cover. Temperature + land cover = 60 %, so hot open land counts even where few people walk today</td></tr>
     <tr><td>Land cover</td><td>Sentinel-2, February 2026, 10 m, Random Forest (98.3 % cross-validated accuracy): vegetation, built-up, open land</td></tr>
-    <tr><td>Vegetation score ${fmt(P.veg_score,2)}</td><td>Built-up and open land score 1. Vegetation scores lower: its measured surface heat is ${fmt(P.veg_score*100,0)} % of that of built-up and open land</td></tr>
+    <tr><td>Already green: cut out</td><td>Existing tree canopy (${fmt(S.green_cut.canopy_km2,1)} km²) and Sentinel-2 vegetation (${fmt(S.green_cut.veg_km2,1)} km²), together ${fmt(S.green_cut.total_km2,1)} km², are cut from the priority in the same way, so green areas are never counted twice. The rest scores 1 for land cover (built-up = open land)</td></tr>
     <tr><td>Check: heat map</td><td>The coolest heat classes are ${fmt(D.lulc.cool_veg,0)} % vegetation, the hottest ${fmt(D.lulc.hot_veg,0)} %: the temperature map agrees with the land cover</td></tr>
     <tr><td>Check: priority</td><td>Critical + Very High areas are ${fmt(D.lulc.hv_built,0)} % built-up and ${fmt(D.lulc.hv_veg,1)} % vegetation</td></tr>
     <tr><td>Existing trees ${fmt((P.existing||{}).n||0)}</td><td>Meta/WRI 1 m tree height map (young and small trees are under‑counted)</td></tr>
@@ -468,7 +468,7 @@ function calcTable(p){const W=P.weights,V=[['Land surface temp.',(p.h-1)/6*100,W
   const cut=sum*p.f,tot=sum-cut;
   return`<table class="plan" style="margin-top:6px;font-size:11.5px"><tr><th>Part</th><th>Value</th><th>Weight</th><th>Points</th></tr>${rows}
    <tr><td>Sum</td><td></td><td>100 %</td><td>${fmt(sum,1)}</td></tr>
-   ${p.f>0.005?`<tr><td>🌲 Cut: existing canopy ${fmt(p.f*100,0)} % of this spot</td><td></td><td></td><td>− ${fmt(cut,1)}</td></tr>`:''}
+   ${p.f>0.005?`<tr><td>🌳 Cut: already green (trees + vegetation) ${fmt(p.f*100,0)} % of this spot</td><td></td><td></td><td>− ${fmt(cut,1)}</td></tr>`:''}
    <tr class="tot"><td>Priority score</td><td></td><td></td><td>${fmt(tot,1)} / 100</td></tr></table>
    <div class="s" style="margin-top:4px">Tree canopy within 75 m: <b>${fmt(p.e*100,0)} %</b> (30 % = fully shaded)</div><div class="s">Land cover here: built-up <b>${fmt(p.b*100,0)} %</b> · open land <b>${fmt(p.o*100,0)} %</b> · vegetation <b>${fmt(p.q*100,0)} %</b></div>`}
 // full priority card for one spot

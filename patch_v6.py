@@ -56,7 +56,7 @@ R("['sens','walk','shade','prio','pmi'].forEach(k=>map1.getLayer('ly-'+k)",
   "['sens','walk','shade','lcc','prio','pmi'].forEach(k=>map1.getLayer('ly-'+k)")
 R(":k==='shade'?['interpolate',['linear'],['zoom'],9,1,16,0.95]:", ":k==='lcc'?0.6:k==='shade'?['interpolate',['linear'],['zoom'],9,1,16,0.95]:")
 R("  else if(x){const st=STEPS.find(z=>z.k===x);",
-  "  else if(x==='lcc')h=`<h4>Land cover (Sentinel-2)</h4>${[['#b4b4b4','Open land (bare, rock, sand)',1],['#fa0000','Built-up',1],['#006400','Vegetation',P.veg_score]].map(([c,l,v])=>`<div class=\"lg\"><span class=\"sw\" style=\"background:${c}\"></span>${l} · score ${fmt(v,2)}</div>`).join('')}`;\n"
+  "  else if(x==='lcc')h=`<h4>Land cover (Sentinel-2)</h4>${[['#b4b4b4','Open land (bare, rock, sand) · score 1'],['#fa0000','Built-up · score 1'],['#006400','Vegetation · cut out (already green)']].map(([c,l])=>`<div class=\"lg\"><span class=\"sw\" style=\"background:${c}\"></span>${l}</div>`).join('')}`;\n"
   "  else if(x){const st=STEPS.find(z=>z.k===x);")
 # click lookup: land cover score and shares
 R("e:L.e?dec(L.e):null,f:L.f?dec(L.f):null,", "e:L.e?dec(L.e):null,f:L.f?dec(L.f):null,l:L.l?dec(L.l):null,b:L.b?dec(L.b):null,q:L.q?dec(L.q):null,o:L.o?dec(L.o):null,")
@@ -71,9 +71,12 @@ R("${bar('Missing shade',p.sh,'#a8a29e')}", "${bar('Missing shade',p.sh,'#a8a29e
 R("    <tr><td>Priority ${W.heat} / ${W.places} / ${W.walking} / ${W.shade}</td><td>Heat first, then where people stay, walk, and lack shade (planning weights)</td></tr>",
   "    <tr><td>Weights ${W.heat} / ${W.places} / ${W.walking} / ${W.shade} / ${W.lcc}</td><td>Surface temperature, places people use, pedestrian movement, missing shade, land cover. Temperature + land cover = 60 %, so hot open land counts even where few people walk today</td></tr>\n"
   "    <tr><td>Land cover</td><td>Sentinel-2, February 2026, 10 m, Random Forest (98.3 % cross-validated accuracy): vegetation, built-up, open land</td></tr>\n"
-  "    <tr><td>Vegetation score ${fmt(P.veg_score,2)}</td><td>Built-up and open land score 1. Vegetation scores lower: its measured surface heat is ${fmt(P.veg_score*100,0)} % of that of built-up and open land</td></tr>\n"
+  "    <tr><td>Already green: cut out</td><td>Existing tree canopy (${fmt(S.green_cut.canopy_km2,1)} km²) and Sentinel-2 vegetation (${fmt(S.green_cut.veg_km2,1)} km²), together ${fmt(S.green_cut.total_km2,1)} km², are cut from the priority in the same way, so green areas are never counted twice. The rest scores 1 for land cover (built-up = open land)</td></tr>\n"
   "    <tr><td>Check: heat map</td><td>The coolest heat classes are ${fmt(D.lulc.cool_veg,0)} % vegetation, the hottest ${fmt(D.lulc.hot_veg,0)} %: the temperature map agrees with the land cover</td></tr>\n"
   "    <tr><td>Check: priority</td><td>Critical + Very High areas are ${fmt(D.lulc.hv_built,0)} % built-up and ${fmt(D.lulc.hv_veg,1)} % vegetation</td></tr>")
+
+# click card: the cut covers trees and vegetation
+R("<tr><td>🌲 Cut: existing canopy ${fmt(p.f*100,0)} % of this spot</td>", "<tr><td>🌳 Cut: already green (trees + vegetation) ${fmt(p.f*100,0)} % of this spot</td>")
 
 # ---------- 3. Map 02 ----------
 # walkers: the same moving points at every zoom, no walking figures
