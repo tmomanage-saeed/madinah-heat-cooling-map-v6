@@ -45,7 +45,7 @@ Every layer follows the real 30 m heat pixels, real streets and real buildings. 
 | Step | Layer | Weight | Source |
 |---|---|---|---|
 | 1 | Land surface temperature | 35 % | `Heat_Zones_Madinah` (land surface temperature classes, 30 m) |
-| 2 | Land cover | 25 % | Sentinel-2 land cover, 10 m: built-up 1, open land (bare, rock, sand) 1; vegetation is cut out (below) |
+| 2 | Land cover classification | 25 % | Sentinel-2 land cover, 10 m: built-up 1, open land (bare, rock, sand) 1; vegetation is cut out (below) |
 | 3 | Places people use | 15 % | Same destinations and weights as the movement (OSM + Overture: mosques and schools 3, bus / rail and malls 2.5, parks 1.5, shops / hotels / services 1, Masjid an-Nabawi 10), within 300 m |
 | 4 | Where people walk | 15 % | Pedestrian movement v5 (percentile rank, above). It is potential movement from walking access, not counted people |
 | 5 | Missing shade | 10 % | 1 − green share within about 75 m: tree canopy (Meta/WRI 1 m), OSM green and Sentinel-2 vegetation, whichever is highest (30 % = fully shaded). In the layer, existing tree crowns and every Sentinel-2 vegetation pixel are cut out (empty) |

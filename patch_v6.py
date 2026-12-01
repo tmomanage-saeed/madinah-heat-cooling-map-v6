@@ -161,5 +161,10 @@ R("\n   ${cpFormula(p)}`}", "<div class=\"s\">CP = 0.35T + 0.25L + 0.15P + 0.15M
 R("new maplibregl.Popup({maxWidth:'400px'}).setLngLat(e.lngLat)", "new maplibregl.Popup({maxWidth:'330px'}).setLngLat(e.lngLat)")
 R("axWidth:'400px'}).setLngLat(s.c)", "axWidth:'330px'}).setLngLat(s.c)")
 
+# client: "Land cover" is called "Land cover classification" everywhere in the page
+_n = s.count("Land cover") + s.count("land cover")
+s = s.replace("Land cover classification", "\x00").replace("Land cover", "Land cover classification").replace("land cover", "land cover classification").replace("\x00", "Land cover classification")
+print("renamed", _n)
+
 open(P, 'w', encoding='utf-8').write(s)
 print('ok v6')
