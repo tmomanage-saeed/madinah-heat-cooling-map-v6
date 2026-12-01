@@ -130,5 +130,14 @@ R("${bar('Missing shade',p.sh,'#a8a29e')}${bar('Land cover',p.lc,'#fa0000')}", "
 R("${bar('Places people use',p.s,'#22d3ee')}${bar('People walking',p.p,'#f59e0b')}",
   "${bar('Land cover',p.lc,'#fa0000')}${bar('Places people use',p.s,'#22d3ee')}${bar('People walking',p.p,'#f59e0b')}")
 
+# ---------- click card: the formula with this cell's own numbers (client: CP = 0.35T + 0.25L + 0.15P + 0.15M + 0.10S) ----------
+R("V=[['Land surface temp.',(p.h-1)/6*100,W.heat,HEAT_COL[p.h]],['Land cover',p.l*100,W.lcc,'#fa0000'],['Places people use',p.s*100,W.places,'#22d3ee'],['People walking here',p.w*100,W.walking,'#ec6a4c'],['Missing shade',p.d*100,W.shade,'#a8a29e']];",
+  "V=[['T · Land surface temp.',(p.h-1)/6*100,W.heat,HEAT_COL[p.h]],['L · Land cover',p.l*100,W.lcc,'#fa0000'],['P · Places people use',p.s*100,W.places,'#22d3ee'],['M · Pedestrian movement',p.w*100,W.walking,'#ec6a4c'],['S · Missing shade',p.d*100,W.shade,'#a8a29e']];")
+R("<td>× ${w} %</td>", "<td>× ${(w/100).toFixed(2)}</td>")
+R("<tr><td>Sum</td><td></td><td>100 %</td>", "<tr><td>Sum</td><td></td><td></td>")
+R("<tr class=\"tot\"><td>Priority score</td>", "<tr class=\"tot\"><td>CP (cooling priority)</td>")
+R("<div class=\"s\">More urgent than <b>${Math.min(99,pct)} %</b></div>\n   ${bar('Land surface temp.',(p.h-1)/6,HEAT_COL[p.h])}${bar('Land cover',p.l,'#fa0000')}${bar('Places people use',p.s,'#22d3ee')}${bar('People walking here',p.w,'#ec6a4c')}${bar('Missing shade',p.d,'#a8a29e')}`}",
+  "\n   <div class=\"s\" style=\"margin-top:6px\"><b>CP = 0.35T + 0.25L + 0.15P + 0.15M + 0.10S</b></div>${calcTable(p)}`}")
+
 open(P, 'w', encoding='utf-8').write(s)
 print('ok v6')

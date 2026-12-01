@@ -66,7 +66,7 @@ The steps are listed by weight, largest first, in the panel, the click cards and
 - **Places list and chips** = OSM + Overture (719 mosques, 122 schools, 47 bus / rail stops, 89 malls, 75 parks, 3,242 shops, hotels and services). Each place's score is this map's priority at its location × 100.
 - **Colours:** Critical is #A50026.
 - **Where people walk** shows every OSM street (brightness = movement) plus the busy corridors, the same streets as Map 02.
-- **Click anywhere** to see the priority class, the five components, and the land cover share at that spot.
+- **Click anywhere** for the cell's own calculation: CP = 0.35T + 0.25L + 0.15P + 0.15M + 0.10S, with each part's value (0–100), weight and points, the cut for land already green, and the land cover share of that 30 m cell. Each criterion is a continuous 0–100 score (not reclassified to 1–5), so differences between cells are kept.
 
 ## Cell-level accuracy (v6)
 - Every layer is drawn cell by cell (nearest, no smoothing or blending): priority, places, shade and Map 02 movement at 30 m; land cover at 10 m.
