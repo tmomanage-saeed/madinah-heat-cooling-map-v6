@@ -472,6 +472,7 @@ function calcTable(p){const W=P.weights,V=[['T · Land surface temp.',(p.h-1)/6*
    <tr class="tot"><td>CP (cooling priority)</td><td></td><td></td><td>${fmt(tot,1)} / 100</td></tr></table>
    <div class="s" style="margin-top:4px">Green cover within 75 m (trees + vegetation): <b>${fmt(p.e*100,0)} %</b> (30 % = fully shaded)</div><div class="s">Land cover here: built-up <b>${fmt(p.b*100,0)} %</b> · open land <b>${fmt(p.o*100,0)} %</b> · vegetation <b>${fmt(p.q*100,0)} %</b></div>`}
 // full priority card for one spot
+function cpValue(p){const W=P.weights,v=[(p.h-1)/6,p.l,p.s,p.w,p.d],w=[W.heat,W.lcc,W.places,W.walking,W.shade];return v.reduce((a,x,i)=>a+x*w[i],0)*(1-p.f)}
 function cpFormula(p){const W=P.weights,L='TLPMS',v=[(p.h-1)/6*100,p.l*100,p.s*100,p.w*100,p.d*100],w=[W.heat,W.lcc,W.places,W.walking,W.shade].map(x=>x/100),
   pt=v.map((x,i)=>x*w[i]),sum=pt.reduce((a,b)=>a+b,0),cut=sum*p.f,f1=x=>fmt(x,1),f0=x=>fmt(x,0),ln='font-size:12.5px;margin-top:3px;white-space:nowrap';
   return`<div style="${ln};margin-top:8px"><b>CP = ${w.map((x,i)=>x.toFixed(2)+L[i]).join(' + ')}</b></div>
@@ -483,8 +484,8 @@ function cpFormula(p){const W=P.weights,L='TLPMS',v=[(p.h-1)/6*100,p.l*100,p.s*1
 function priorityCard(p){const pct=Math.round(100*LK.rank.filter(v=>v<=p.p).length/LK.rank.length);
   const row=(l,v)=>`<div style="display:flex;justify-content:space-between;margin-top:3px"><span>${l}</span><b>${v}</b></div>`;
   return`<h5>Cooling priority: <span style="color:${CPI_COL[p.c]}">${CPI_LBL[p.c]}</span></h5>
-   <div class="s">Land surface temperature: <b style="color:${HEAT_COL[p.h]}">${HEAT_LBL(p.h)}</b></div>
-   ${cpFormula(p)}`}
+   <div class="s">Land surface temperature: <b style="color:${HEAT_COL[p.h]}">${HEAT_LBL(p.h)}</b></div><div class="s">CP = 0.35T + 0.25L + 0.15P + 0.15M + 0.10S = <b>${fmt(cpValue(p),1)}</b></div>
+   ${bar('Land surface temp.',(p.h-1)/6,HEAT_COL[p.h])}${bar('Land cover',p.l,'#fa0000')}${bar('Places people use',p.s,'#22d3ee')}${bar('People walking here',p.w,'#ec6a4c')}${bar('Missing shade',p.d,'#a8a29e')}`}
 function renderTop(){
   const q=($('q1').value||'').trim().toLowerCase();
   const arr=q?D.sites.features.map(f=>({...f.properties,lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]})).filter(s=>(topCat==='all'||s.cat===topCat)&&((s.name||'').toLowerCase().includes(q)||CAT[s.cat].l.toLowerCase().includes(q))).sort((a,b)=>b.score-a.score).slice(0,40):(D.top[topCat]||[]);
@@ -546,7 +547,7 @@ map1.on('load',()=>{
     if(etOn){const q=map1.queryRenderedFeatures([[e.point.x-4,e.point.y-4],[e.point.x+4,e.point.y+4]],{layers:['etree']})[0];
       if(q){new maplibregl.Popup({maxWidth:'280px'}).setLngLat(q.geometry.coordinates).setHTML(`<div class="pp"><h5>🌲 Existing tree</h5><div class="s">Height <b>${q.properties.h} m</b> · crown <b>${fmt(q.properties.c)} m²</b></div><div class="s" style="margin-top:4px">Meta/WRI 1 m tree height map</div></div>`).addTo(map1);return}}
     const p=lookAt(e.lngLat.lng,e.lngLat.lat);
-    new maplibregl.Popup({maxWidth:'400px'}).setLngLat(e.lngLat).setHTML(`<div class="pp">${p&&p.c>=1?priorityCard(p):'<h5>Outside the heat map</h5><div class="s">No surface‑temperature data here.</div>'}
+    new maplibregl.Popup({maxWidth:'330px'}).setLngLat(e.lngLat).setHTML(`<div class="pp">${p&&p.c>=1?priorityCard(p):'<h5>Outside the heat map</h5><div class="s">No surface‑temperature data here.</div>'}
       </div>`).addTo(map1)});
   ['sites1'].forEach(l=>{map1.on('mouseenter',l,()=>map1.getCanvas().style.cursor='pointer');map1.on('mouseleave',l,()=>map1.getCanvas().style.cursor='')});
   setTimeout(()=>{const L=$('loader');if(L){L.style.opacity=0;L.style.pointerEvents='none';setTimeout(()=>L.remove(),700)}map1.easeTo({center:[D.haram[0]+0.005,D.haram[1]-0.01],zoom:11.6,pitch:35,bearing:-12,duration:3200})},600);
@@ -897,7 +898,7 @@ $('btour').onclick=async()=>{const m=cur==='v1'?map1:map2;if(!m||touring)return;
   if(cur==='v1'){if(layerOn!=='prio'){layerOn='prio';renderSteps();applyLayer()}document.querySelectorAll('.maplibregl-popup').forEach(p=>p.remove());
     m.flyTo({center:D.haram,zoom:11.4,pitch:50,bearing:-15,duration:2200,essential:true});toast('Cooling priority tour');await new Promise(r=>m.once('moveend',r));await new Promise(r=>setTimeout(r,900));
     let br=-25;for(const s of tourStops1()){toast(s.t);br+=18;m.flyTo({center:s.c,zoom:15.3,pitch:60,bearing:br,duration:3200,essential:true});await new Promise(r=>m.once('moveend',r));
-      const p=lookAt(s.c[0],s.c[1]);if(p&&p.c>=1)new maplibregl.Popup({maxWidth:'400px'}).setLngLat(s.c).setHTML(`<div class="pp"><div class="s" style="margin-bottom:4px"><b>${s.t}</b></div>${priorityCard(p)}</div>`).addTo(m);
+      const p=lookAt(s.c[0],s.c[1]);if(p&&p.c>=1)new maplibregl.Popup({maxWidth:'330px'}).setLngLat(s.c).setHTML(`<div class="pp"><div class="s" style="margin-bottom:4px"><b>${s.t}</b></div>${priorityCard(p)}</div>`).addTo(m);
       m.easeTo({bearing:br+25,duration:4200,essential:true});await new Promise(r=>setTimeout(r,4400));document.querySelectorAll('.maplibregl-popup').forEach(p=>p.remove())}
     m.flyTo({center:D.haram,zoom:11.6,pitch:40,bearing:-12,duration:2500});touring=false;$('btour').classList.remove('on');return}
   const stops=[{c:D.haram,z:14.6,t:'Masjid an‑Nabawi: the dominant pedestrian attractor'},...D.hot.features.slice(0,4).map((f,i)=>{const r=f.geometry.coordinates[0][0];let x=0,y=0;r.forEach(p=>{x+=p[0];y+=p[1]});return{c:[x/r.length,y/r.length],z:14.2,t:`Movement hotspot #${i+1} · ${f.properties.a} km²`}})];

@@ -155,5 +155,11 @@ R("\n   <div class=\"s\" style=\"margin-top:6px\"><b>CP = 0.35T + 0.25L + 0.15P 
 R("new maplibregl.Popup({maxWidth:'330px'}).setLngLat(e.lngLat).setHTML(`<div class=\"pp\">${p&&p.c>=1?priorityCard(p)", "new maplibregl.Popup({maxWidth:'400px'}).setLngLat(e.lngLat).setHTML(`<div class=\"pp\">${p&&p.c>=1?priorityCard(p)")
 R("axWidth:'330px'}).setLngLat(s.c).setHTML(`<div class=\"pp\"><div class=\"s\" style=\"margin-bottom:4px\"><b>${s.t}</b></div>${priorityCard(p)}", "axWidth:'400px'}).setLngLat(s.c).setHTML(`<div class=\"pp\"><div class=\"s\" style=\"margin-bottom:4px\"><b>${s.t}</b></div>${priorityCard(p)}")
 
+# client: card back to the earlier style (bars); the "More urgent than" line becomes one CP line with the cell's result
+R("function cpFormula(p){", "function cpValue(p){const W=P.weights,v=[(p.h-1)/6,p.l,p.s,p.w,p.d],w=[W.heat,W.lcc,W.places,W.walking,W.shade];return v.reduce((a,x,i)=>a+x*w[i],0)*(1-p.f)}\nfunction cpFormula(p){")
+R("\n   ${cpFormula(p)}`}", "<div class=\"s\">CP = 0.35T + 0.25L + 0.15P + 0.15M + 0.10S = <b>${fmt(cpValue(p),1)}</b></div>\n   ${bar('Land surface temp.',(p.h-1)/6,HEAT_COL[p.h])}${bar('Land cover',p.l,'#fa0000')}${bar('Places people use',p.s,'#22d3ee')}${bar('People walking here',p.w,'#ec6a4c')}${bar('Missing shade',p.d,'#a8a29e')}`}")
+R("new maplibregl.Popup({maxWidth:'400px'}).setLngLat(e.lngLat)", "new maplibregl.Popup({maxWidth:'330px'}).setLngLat(e.lngLat)")
+R("axWidth:'400px'}).setLngLat(s.c)", "axWidth:'330px'}).setLngLat(s.c)")
+
 open(P, 'w', encoding='utf-8').write(s)
 print('ok v6')
