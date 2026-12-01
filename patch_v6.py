@@ -76,6 +76,9 @@ R("    <tr><td>Priority ${W.heat} / ${W.places} / ${W.walking} / ${W.shade}</td>
   "    <tr><td>Check: heat map</td><td>The coolest heat classes are ${fmt(D.lulc.cool_veg,0)} % vegetation, the hottest ${fmt(D.lulc.hot_veg,0)} %: the temperature map agrees with the land cover</td></tr>\n"
   "    <tr><td>Check: priority</td><td>Critical + Very High areas are ${fmt(D.lulc.hv_built,0)} % built-up and ${fmt(D.lulc.hv_veg,1)} % vegetation</td></tr>")
 
+# click card: green cover nearby includes Sentinel-2 vegetation
+R("Tree canopy within 75 m: <b>${fmt(p.e*100,0)} %</b> (30 % = fully shaded)", "Green cover within 75 m (trees + vegetation): <b>${fmt(p.e*100,0)} %</b> (30 % = fully shaded)")
+R("{k:'shade',n:'4',t:'Missing shade',d:'Little existing tree canopy nearby',", "{k:'shade',n:'4',t:'Missing shade',d:'Little tree canopy or vegetation nearby',")
 # click card: the cut covers trees and vegetation
 R("<tr><td>🌲 Cut: existing canopy ${fmt(p.f*100,0)} % of this spot</td>", "<tr><td>🌳 Cut: already green (trees + vegetation) ${fmt(p.f*100,0)} % of this spot</td>")
 

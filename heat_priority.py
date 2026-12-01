@@ -170,7 +170,10 @@ _lu = gdal.Translate("", LULC, format="VRT", projWin=[x0, y1, x0 + NX * PIX, y1 
 _la = _lu.GetRasterBand(1).ReadAsArray(); _lu = None
 def _sh(v): return (_la == v).reshape(NY, 3, NX, 3).mean(axis=(1, 3)).astype(np.float32)
 VEG, BLT, OTH, LVAL = _sh(1), _sh(2), _sh(3), 1 - _sh(0); del _la
-vshare = uniform_filter(VEG, GREEN_WIN)                 # vegetation share within ~75 m (for the check below)
+vshare = uniform_filter(VEG, GREEN_WIN)                 # vegetation share within ~75 m
+# Missing shade (v6): Sentinel-2 vegetation counts as green cover exactly like the existing tree canopy and OSM green
+GREEN = np.maximum.reduce([can_share, gshare, vshare])
+D = 1 - np.clip(GREEN / GREEN_FULL, 0, 1)
 # Land cover score: Built-up = Other (open land) = 1. Vegetation gets a lower score taken from the measurement itself:
 # the mean surface heat of pure vegetation cells divided by that of pure built-up / open cells (how much cooler it is).
 _pv = inside & (VEG >= 0.9); _pn = inside & (VEG <= 0.1)
@@ -334,6 +337,7 @@ for k, arr, stops in [
     ("shade", D, [(0, "#e7e5e4", 0), (0.3, "#d6d3d1", 60), (0.7, "#a8a29e", 170), (1, "#57534e", 225)])]:
     if k == "shade":
         a, gt2 = warp(np.where(inside, arr, -1), "near", FINE); im = ramp(a, a >= 0, stops); im[CUT, 3] = 0
+        assert a.shape == L10.shape; im[L10 == 1, 3] = 0     # v6: Sentinel-2 vegetation pixels cut out too (already green)
     else:
         a, gt2 = warp(np.where(inside, arr, -1), "near"); im = ramp(a, a >= 0, stops)   # v6: each 30 m cell drawn with its own value
     layers[k] = {"img": png(im), "co": corners(gt2, a.shape)}
@@ -353,7 +357,7 @@ for k, v in layers.items(): log(f"  layer {k}: {len(v['img']) / 1e6:.2f} MB")
 lk = {}; _msk = None
 # the score parts (s, w, d, f, l) and the priority p are stored in 1/250 steps so the click card adds up to the cell's score
 for k, arr, sc_ in [("h", heat, 1), ("s", S, 250), ("w", Wk, 250), ("d", D, 250), ("p", P, 250), ("c", C, 1),
-                    ("e", np.maximum(can_share, gshare), 100), ("f", FC, 250), ("l", LCR, 250), ("b", BLT, 100), ("q", VEG, 100), ("o", OTH, 100)]:
+                    ("e", GREEN, 100), ("f", FC, 250), ("l", LCR, 250), ("b", BLT, 100), ("q", VEG, 100), ("o", OTH, 100)]:
     a, g = warp(np.where(inside, arr, -1), "near")
     if _msk is None:
         _msk = a >= 0; assert a.shape == cw.shape and tuple(g) == tuple(gt), "lookup grid != prio layer grid"
