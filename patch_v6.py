@@ -139,5 +139,21 @@ R("<tr class=\"tot\"><td>Priority score</td>", "<tr class=\"tot\"><td>CP (coolin
 R("<div class=\"s\">More urgent than <b>${Math.min(99,pct)} %</b></div>\n   ${bar('Land surface temp.',(p.h-1)/6,HEAT_COL[p.h])}${bar('Land cover',p.l,'#fa0000')}${bar('Places people use',p.s,'#22d3ee')}${bar('People walking here',p.w,'#ec6a4c')}${bar('Missing shade',p.d,'#a8a29e')}`}",
   "\n   <div class=\"s\" style=\"margin-top:6px\"><b>CP = 0.35T + 0.25L + 0.15P + 0.15M + 0.10S</b></div>${calcTable(p)}`}")
 
+# ---------- click card in the formula's own pattern: CP = 0.35T + ... with this cell's values ----------
+R("function priorityCard(p){", """function cpFormula(p){const W=P.weights,L='TLPMS',v=[(p.h-1)/6*100,p.l*100,p.s*100,p.w*100,p.d*100],w=[W.heat,W.lcc,W.places,W.walking,W.shade].map(x=>x/100),
+  pt=v.map((x,i)=>x*w[i]),sum=pt.reduce((a,b)=>a+b,0),cut=sum*p.f,f1=x=>fmt(x,1),f0=x=>fmt(x,0),ln='font-size:12.5px;margin-top:3px;white-space:nowrap';
+  return`<div style="${ln};margin-top:8px"><b>CP = ${w.map((x,i)=>x.toFixed(2)+L[i]).join(' + ')}</b></div>
+   <div style="${ln}">CP = ${w.map((x,i)=>x.toFixed(2)+'×'+f0(v[i])).join(' + ')}</div>
+   <div style="${ln}">CP = ${pt.map(f1).join(' + ')} = <b>${f1(sum)}</b></div>
+   ${p.f>0.005?`<div style="${ln}">Already green ${f0(p.f*100)} % of this spot: CP = ${f1(sum)} − ${f1(cut)} = <b>${f1(sum-cut)}</b></div>`:''}
+   <div class="s" style="margin-top:5px">T temperature · L land cover · P places people use · M pedestrian movement · S missing shade (each 0–100)</div>
+   <div class="s">Green cover within 75 m (trees + vegetation): <b>${f0(p.e*100)} %</b> · land cover here: built-up <b>${f0(p.b*100)} %</b>, open land <b>${f0(p.o*100)} %</b>, vegetation <b>${f0(p.q*100)} %</b></div>`}
+function priorityCard(p){""")
+R("\n   <div class=\"s\" style=\"margin-top:6px\"><b>CP = 0.35T + 0.25L + 0.15P + 0.15M + 0.10S</b></div>${calcTable(p)}`}", "\n   ${cpFormula(p)}`}")
+
+# formula card: wide enough that each CP line fits on one line
+R("new maplibregl.Popup({maxWidth:'330px'}).setLngLat(e.lngLat).setHTML(`<div class=\"pp\">${p&&p.c>=1?priorityCard(p)", "new maplibregl.Popup({maxWidth:'400px'}).setLngLat(e.lngLat).setHTML(`<div class=\"pp\">${p&&p.c>=1?priorityCard(p)")
+R("axWidth:'330px'}).setLngLat(s.c).setHTML(`<div class=\"pp\"><div class=\"s\" style=\"margin-bottom:4px\"><b>${s.t}</b></div>${priorityCard(p)}", "axWidth:'400px'}).setLngLat(s.c).setHTML(`<div class=\"pp\"><div class=\"s\" style=\"margin-bottom:4px\"><b>${s.t}</b></div>${priorityCard(p)}")
+
 open(P, 'w', encoding='utf-8').write(s)
 print('ok v6')
