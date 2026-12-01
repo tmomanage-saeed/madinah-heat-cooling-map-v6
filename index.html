@@ -362,10 +362,10 @@ function lookAt(lon,lat){const x=lon*20037508.34/180,y=Math.log(Math.tan((90+lat
 // layer-by-layer analysis
 const STEPS=[
   {k:'heat',n:'1',t:'Land surface temperature',d:'Measured from satellite, 30 m',w:P.weights.heat,sw:'linear-gradient(90deg,#5b5ea6,#9ec5e0,#fdbf86,#e35d5c,#b6244f)'},
-  {k:'sens',n:'2',t:'Places people use',d:'Mosques, schools, bus stops, malls, parks, shops',w:P.weights.places,sw:'linear-gradient(90deg,#a5f3fc,#22d3ee,#0e7490)'},
-  {k:'walk',n:'3',t:'Where people walk',d:'Places within a 10-min walk, on every street',w:P.weights.walking,sw:'linear-gradient(90deg,#ffd166 0 20%,#f4895f 20% 40%,#d6456b 40% 60%,#9a2f9e 60% 80%,#2b1660 80%)'},
-  {k:'shade',n:'4',t:'Missing shade',d:'Little tree canopy or vegetation nearby',w:P.weights.shade,sw:'linear-gradient(90deg,#e7e5e4,#a8a29e,#78716c)'},
-  {k:'lcc',n:'5',t:'Land cover',d:'Vegetation, built-up, open land (Sentinel-2, 10 m)',w:P.weights.lcc,sw:'linear-gradient(90deg,#006400 0 33%,#fa0000 33% 66%,#b4b4b4 66%)'},
+  {k:'lcc',n:'2',t:'Land cover',d:'Vegetation, built-up, open land (Sentinel-2, 10 m)',w:P.weights.lcc,sw:'linear-gradient(90deg,#006400 0 33%,#fa0000 33% 66%,#b4b4b4 66%)'},
+  {k:'sens',n:'3',t:'Places people use',d:'Mosques, schools, bus stops, malls, parks, shops',w:P.weights.places,sw:'linear-gradient(90deg,#a5f3fc,#22d3ee,#0e7490)'},
+  {k:'walk',n:'4',t:'Where people walk',d:'Places within a 10-min walk, on every street',w:P.weights.walking,sw:'linear-gradient(90deg,#ffd166 0 20%,#f4895f 20% 40%,#d6456b 40% 60%,#9a2f9e 60% 80%,#2b1660 80%)'},
+  {k:'shade',n:'5',t:'Missing shade',d:'Little tree canopy or vegetation nearby',w:P.weights.shade,sw:'linear-gradient(90deg,#e7e5e4,#a8a29e,#78716c)'},
   {k:'prio',n:'=',t:'Cooling priority',d:'All five combined → where cooling is needed first',w:null,sw:'linear-gradient(90deg,#fde68a,#fbbf24,#f97316,#dc2626,#a50026)'}];
 let layerOn='prio';
 function renderSteps(){$('steps').innerHTML=STEPS.map(x=>`<button class="step ${x.k==='prio'?'res':''} ${x.k===layerOn?'on':''}" data-k="${x.k}"><span class="n">${x.n}</span><span><b>${x.t}</b><small>${x.d}</small><div class="sw2" style="background:${x.sw}"></div></span><span class="w">${x.w!=null?x.w+' %':''}</span></button>`).join('');
@@ -453,7 +453,7 @@ function applyUmbFilter(){return;const f=['all',['in',['get','e'],['literal',[..
   const W=P.weights;
   $('why1').innerHTML=`<table class="plan"><tr><th>Number</th><th>Why</th></tr>
     <tr><td>Land surface temperature</td><td>Satellite map of Madinah (30 m)</td></tr>
-    <tr><td>Weights ${W.heat} / ${W.places} / ${W.walking} / ${W.shade} / ${W.lcc}</td><td>Surface temperature, places people use, pedestrian movement, missing shade, land cover. Temperature + land cover = 60 %, so hot open land counts even where few people walk today</td></tr>
+    <tr><td>Weights ${W.heat} / ${W.lcc} / ${W.places} / ${W.walking} / ${W.shade}</td><td>Surface temperature, land cover, places people use, pedestrian movement, missing shade (largest weight first). Temperature + land cover = 60 %, so hot open land counts even where few people walk today</td></tr>
     <tr><td>Land cover</td><td>Sentinel-2, February 2026, 10 m, Random Forest (98.3 % cross-validated accuracy): vegetation, built-up, open land</td></tr>
     <tr><td>Already green: cut out</td><td>Existing tree canopy (${fmt(S.green_cut.canopy_km2,1)} km²) and Sentinel-2 vegetation (${fmt(S.green_cut.veg_km2,1)} km²), together ${fmt(S.green_cut.total_km2,1)} km², are cut from the priority in the same way, so green areas are never counted twice. The rest scores 1 for land cover (built-up = open land)</td></tr>
     <tr><td>Check: heat map</td><td>The coolest heat classes are ${fmt(D.lulc.cool_veg,0)} % vegetation, the hottest ${fmt(D.lulc.hot_veg,0)} %: the temperature map agrees with the land cover</td></tr>
@@ -463,7 +463,7 @@ function applyUmbFilter(){return;const f=['all',['in',['get','e'],['literal',[..
 })();
 // priority calculation shown in the click card: each part 0-100 x its weight = points; the share of the
 // 30 m cell already under existing tree canopy is cut from the total
-function calcTable(p){const W=P.weights,V=[['Land surface temp.',(p.h-1)/6*100,W.heat,HEAT_COL[p.h]],['Places people use',p.s*100,W.places,'#22d3ee'],['People walking here',p.w*100,W.walking,'#ec6a4c'],['Missing shade',p.d*100,W.shade,'#a8a29e'],['Land cover',p.l*100,W.lcc,'#fa0000']];
+function calcTable(p){const W=P.weights,V=[['Land surface temp.',(p.h-1)/6*100,W.heat,HEAT_COL[p.h]],['Land cover',p.l*100,W.lcc,'#fa0000'],['Places people use',p.s*100,W.places,'#22d3ee'],['People walking here',p.w*100,W.walking,'#ec6a4c'],['Missing shade',p.d*100,W.shade,'#a8a29e']];
   let sum=0;const rows=V.map(([l,v,w,c])=>{const pt=v*w/100;sum+=pt;return`<tr><td><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${c};margin-right:5px"></span>${l}</td><td>${fmt(v,0)}</td><td>× ${w} %</td><td><b>${fmt(pt,1)}</b></td></tr>`}).join('');
   const cut=sum*p.f,tot=sum-cut;
   return`<table class="plan" style="margin-top:6px;font-size:11.5px"><tr><th>Part</th><th>Value</th><th>Weight</th><th>Points</th></tr>${rows}
@@ -476,7 +476,7 @@ function priorityCard(p){const pct=Math.round(100*LK.rank.filter(v=>v<=p.p).leng
   const row=(l,v)=>`<div style="display:flex;justify-content:space-between;margin-top:3px"><span>${l}</span><b>${v}</b></div>`;
   return`<h5>Cooling priority: <span style="color:${CPI_COL[p.c]}">${CPI_LBL[p.c]}</span></h5>
    <div class="s">Land surface temperature: <b style="color:${HEAT_COL[p.h]}">${HEAT_LBL(p.h)}</b></div><div class="s">More urgent than <b>${Math.min(99,pct)} %</b></div>
-   ${bar('Land surface temp.',(p.h-1)/6,HEAT_COL[p.h])}${bar('Places people use',p.s,'#22d3ee')}${bar('People walking here',p.w,'#ec6a4c')}${bar('Missing shade',p.d,'#a8a29e')}${bar('Land cover',p.l,'#fa0000')}`}
+   ${bar('Land surface temp.',(p.h-1)/6,HEAT_COL[p.h])}${bar('Land cover',p.l,'#fa0000')}${bar('Places people use',p.s,'#22d3ee')}${bar('People walking here',p.w,'#ec6a4c')}${bar('Missing shade',p.d,'#a8a29e')}`}
 function renderTop(){
   const q=($('q1').value||'').trim().toLowerCase();
   const arr=q?D.sites.features.map(f=>({...f.properties,lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]})).filter(s=>(topCat==='all'||s.cat===topCat)&&((s.name||'').toLowerCase().includes(q)||CAT[s.cat].l.toLowerCase().includes(q))).sort((a,b)=>b.score-a.score).slice(0,40):(D.top[topCat]||[]);
@@ -492,7 +492,7 @@ function sitePopup(p,ll){
   document.querySelectorAll('.maplibregl-popup').forEach(x=>x.remove());
   new maplibregl.Popup({maxWidth:'310px'}).setLngLat(ll).setHTML(`<div class="pp"><h5 class="${isAr(p.name)?'ar':''}" dir="auto">${esc(p.name||'Unnamed '+p.cat.toLowerCase())}</h5>
    <div class="s">${CAT[p.cat].l} · cooling priority <b style="color:${CPI_COL[p.c]}">${CPI_LBL[p.c]}</b></div><div class="s">${p.t?esc(p.t)+' · ':''}Source: ${p.src||'OpenStreetMap'}</div>
-   ${p.h?`<div class="s">Land surface <b style="color:${HEAT_COL[p.h]}">${HEAT_LBL(p.h)}</b></div>${bar('Land surface temp.',(p.h-1)/6,HEAT_COL[p.h])}`:''}${bar('Places people use',p.s,'#22d3ee')}${bar('People walking',p.p,'#f59e0b')}${bar('Missing shade',p.sh,'#a8a29e')}${bar('Land cover',p.lc,'#fa0000')}
+   ${p.h?`<div class="s">Land surface <b style="color:${HEAT_COL[p.h]}">${HEAT_LBL(p.h)}</b></div>${bar('Land surface temp.',(p.h-1)/6,HEAT_COL[p.h])}`:''}${bar('Land cover',p.lc,'#fa0000')}${bar('Places people use',p.s,'#22d3ee')}${bar('People walking',p.p,'#f59e0b')}${bar('Missing shade',p.sh,'#a8a29e')}
    
    </div>`).addTo(map1);
 }

@@ -45,11 +45,13 @@ Every layer follows the real 30 m heat pixels, real streets and real buildings. 
 | Step | Layer | Weight | Source |
 |---|---|---|---|
 | 1 | Land surface temperature | 35 % | `Heat_Zones_Madinah` (land surface temperature classes, 30 m) |
-| 2 | Places people use | 15 % | Same destinations and weights as the movement (OSM + Overture: mosques and schools 3, bus / rail and malls 2.5, parks 1.5, shops / hotels / services 1, Masjid an-Nabawi 10), within 300 m |
-| 3 | Where people walk | 15 % | Pedestrian movement v5 (percentile rank, above). It is potential movement from walking access, not counted people |
-| 4 | Missing shade | 10 % | 1 − green share within about 75 m: tree canopy (Meta/WRI 1 m), OSM green and Sentinel-2 vegetation, whichever is highest (30 % = fully shaded). In the layer, existing tree crowns and every Sentinel-2 vegetation pixel are cut out (empty) |
-| 5 | Land cover | 25 % | Sentinel-2 land cover, 10 m: built-up 1, open land (bare, rock, sand) 1; vegetation is cut out (below) |
+| 2 | Land cover | 25 % | Sentinel-2 land cover, 10 m: built-up 1, open land (bare, rock, sand) 1; vegetation is cut out (below) |
+| 3 | Places people use | 15 % | Same destinations and weights as the movement (OSM + Overture: mosques and schools 3, bus / rail and malls 2.5, parks 1.5, shops / hotels / services 1, Masjid an-Nabawi 10), within 300 m |
+| 4 | Where people walk | 15 % | Pedestrian movement v5 (percentile rank, above). It is potential movement from walking access, not counted people |
+| 5 | Missing shade | 10 % | 1 − green share within about 75 m: tree canopy (Meta/WRI 1 m), OSM green and Sentinel-2 vegetation, whichever is highest (30 % = fully shaded). In the layer, existing tree crowns and every Sentinel-2 vegetation pixel are cut out (empty) |
 | = | Cooling priority | | All five combined on a 30 m grid |
+
+The steps are listed by weight, largest first, in the panel, the click cards and the calculation table.
 
 - **Why these weights (client methodology):** temperature and land cover together are 60 %, so hot open land is found as well as built-up areas, even where few people are today. Places and movement are 30 %. Missing shade is kept at 10 % so vegetation, already in the land cover, is not counted twice.
 - **Already green is cut out, the same way for both sources:** the share of each 30 m cell under existing tree canopy (Meta/WRI, 10.5 km²) or Sentinel-2 vegetation (41.9 km²), together 43.6 km², is removed from the priority. This is the "Restricted" class of a weighted overlay: these areas already cool themselves. Before this change only the tree canopy was cut and vegetation got a lower land cover score (0.66), so green land was treated in two different ways.

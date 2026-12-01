@@ -70,7 +70,7 @@ R("${bar('Missing shade',p.d,'#a8a29e')}`}", "${bar('Missing shade',p.d,'#a8a29e
 R("${bar('Missing shade',p.sh,'#a8a29e')}", "${bar('Missing shade',p.sh,'#a8a29e')}${bar('Land cover',p.lc,'#fa0000')}")
 # "Why these numbers?": weights + land cover source + checks against the land cover
 R("    <tr><td>Priority ${W.heat} / ${W.places} / ${W.walking} / ${W.shade}</td><td>Heat first, then where people stay, walk, and lack shade (planning weights)</td></tr>",
-  "    <tr><td>Weights ${W.heat} / ${W.places} / ${W.walking} / ${W.shade} / ${W.lcc}</td><td>Surface temperature, places people use, pedestrian movement, missing shade, land cover. Temperature + land cover = 60 %, so hot open land counts even where few people walk today</td></tr>\n"
+  "    <tr><td>Weights ${W.heat} / ${W.lcc} / ${W.places} / ${W.walking} / ${W.shade}</td><td>Surface temperature, land cover, places people use, pedestrian movement, missing shade (largest weight first). Temperature + land cover = 60 %, so hot open land counts even where few people walk today</td></tr>\n"
   "    <tr><td>Land cover</td><td>Sentinel-2, February 2026, 10 m, Random Forest (98.3 % cross-validated accuracy): vegetation, built-up, open land</td></tr>\n"
   "    <tr><td>Already green: cut out</td><td>Existing tree canopy (${fmt(S.green_cut.canopy_km2,1)} km²) and Sentinel-2 vegetation (${fmt(S.green_cut.veg_km2,1)} km²), together ${fmt(S.green_cut.total_km2,1)} km², are cut from the priority in the same way, so green areas are never counted twice. The rest scores 1 for land cover (built-up = open land)</td></tr>\n"
   "    <tr><td>Check: heat map</td><td>The coolest heat classes are ${fmt(D.lulc.cool_veg,0)} % vegetation, the hottest ${fmt(D.lulc.hot_veg,0)} %: the temperature map agrees with the land cover</td></tr>\n"
@@ -112,5 +112,23 @@ R("const PMI_COL={1:'#ffd166',2:'#ec6a4c',3:'#a3307e',4:'#5b2a86',5:'#2a2350'};"
   "const PMI_COL={1:'#ffd166',2:'#f4895f',3:'#d6456b',4:'#9a2f9e',5:'#2b1660'};")
 R("linear-gradient(90deg,#ffd166,#ec6a4c 25%,#a3307e 45%,#5b2a86 70%,#2a2350)",
   "linear-gradient(90deg,#ffd166 0 20%,#f4895f 20% 40%,#d6456b 40% 60%,#9a2f9e 60% 80%,#2b1660 80%)", n=2)
+# ---------- order by weight everywhere: LST 35, Land cover 25, Places 15, Walk 15, Missing shade 10 ----------
+a = s.index("const STEPS=[\n") + len("const STEPS=[\n"); b = s.index("];", a)
+_by = {re.search(r"\{k:'(\w+)'", l).group(1): l.rstrip().rstrip(',') for l in s[a:b].split("\n") if l.strip()}
+_order = ['heat', 'lcc', 'sens', 'walk', 'shade', 'prio']
+assert sorted(_by) == sorted(_order), _by.keys()
+s = s[:a] + ",\n".join(re.sub(r"n:'[^']*'", "n:'%s'" % ('=' if k == 'prio' else i + 1), _by[k], count=1) for i, k in enumerate(_order)) + s[b:]
+# click card calculation table
+R("['Missing shade',p.d*100,W.shade,'#a8a29e'],['Land cover',p.l*100,W.lcc,'#fa0000']];", "['Missing shade',p.d*100,W.shade,'#a8a29e']];")
+R("['Land surface temp.',(p.h-1)/6*100,W.heat,HEAT_COL[p.h]],", "['Land surface temp.',(p.h-1)/6*100,W.heat,HEAT_COL[p.h]],['Land cover',p.l*100,W.lcc,'#fa0000'],")
+# priority card bars
+R("${bar('Missing shade',p.d,'#a8a29e')}${bar('Land cover',p.l,'#fa0000')}`}", "${bar('Missing shade',p.d,'#a8a29e')}`}")
+R("${bar('Land surface temp.',(p.h-1)/6,HEAT_COL[p.h])}${bar('Places people use',p.s,'#22d3ee')}",
+  "${bar('Land surface temp.',(p.h-1)/6,HEAT_COL[p.h])}${bar('Land cover',p.l,'#fa0000')}${bar('Places people use',p.s,'#22d3ee')}")
+# place popup bars
+R("${bar('Missing shade',p.sh,'#a8a29e')}${bar('Land cover',p.lc,'#fa0000')}", "${bar('Missing shade',p.sh,'#a8a29e')}")
+R("${bar('Places people use',p.s,'#22d3ee')}${bar('People walking',p.p,'#f59e0b')}",
+  "${bar('Land cover',p.lc,'#fa0000')}${bar('Places people use',p.s,'#22d3ee')}${bar('People walking',p.p,'#f59e0b')}")
+
 open(P, 'w', encoding='utf-8').write(s)
 print('ok v6')
