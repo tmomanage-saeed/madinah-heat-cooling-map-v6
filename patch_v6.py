@@ -1,0 +1,89 @@
+# v6 front-end (client requests 1 Dec 2026). Runs in place on template_v4.html after patch_v5_notrees.py.
+#  1. No new trees anywhere: buttons, hidden tree-plan panel, tree layers, legend rows and code paths removed
+#     (the data no longer carries street / site trees either, see heat_priority.py).
+#  2. Map 01: client weights (LST 35, Places 15, Movement 15, Missing shade 10, Land cover 25) and one more step,
+#     "Land cover" (Sentinel-2 Feb 2026, 10 m), with its own layer, legend, click-card row and checks.
+#  3. Map 02: walkers stay as moving points at every zoom (no walking figures), and the movement classes get
+#     clearly different colours (High vs Very High).
+import re
+P = r'C:\GIS\Madinah_Map\web_v6\template_v4.html'
+s = open(P, encoding='utf-8').read()
+def R(a, b, n=1):
+    global s
+    assert s.count(a) == n, 'count %d: %s' % (s.count(a), a[:90]); s = s.replace(a, b)
+def RX(pat, b):
+    global s
+    s2, k = re.subn(pat, b, s, count=1, flags=re.S); assert k == 1, 'regex: ' + pat[:80]; s = s2
+
+# ---------- 1. no new trees ----------
+R('<button data-t="tree" style="display:none">🌳 New trees <i>OFF</i></button>', '')
+RX(r'    <div style="display:none"><h3>Tree plan</h3>.*?<div class="card method" id="eff"></div></div>\n', '')
+R('  <div class="seg mopt" id="opt2" style="display:none"><button data-o="tree" class="on">🌳 New trees</button><button data-o="none">Off</button></div>\n', '')
+R("  countUp($('nT'),P.tot_tree);", "  ")
+R("  $('nTs').textContent=`${fmt(P.site_tree)} at sites + ${fmt(P.street.n)} street`;\n", "")
+RX(r"  const TI=P\.tiers\|\|\{\},TL=.*?\$\('eff'\)\.innerHTML=.*?</table>`;\n", "")
+R("  ['opt','opt2'].forEach(id=>$(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{shadeOpt=b.dataset.o;syncShadeUI();applyShade()}));\n", "")
+R("$('optTop').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.t==='etree'){etOn=!etOn;applyET();return}shadeOpt=shadeOpt==='tree'?'none':'tree';syncShadeUI();applyShade()});",
+  "$('optTop').querySelectorAll('button').forEach(b=>b.onclick=()=>{etOn=!etOn;applyET()});")
+RX(r"function syncShadeUI\(\)\{.*?\n(?=function applyShade)", "function syncShadeUI(){}\n")
+RX(r"function applyShade\(\)\{.*?\n(?=function allOff1)", "function applyShade(){}\n")
+R("const tOn=shadeOpt==='tree'||shadeOpt==='both',cats=", "const cats=")
+RX(r"\$\{tOn\?`<div class=\"lg\">.*?New tree hotspot \(zoom in\)</div>`:''\}", "")
+RX(r"  map1\.addSource\('stree',[^\n]*\n", "")
+RX(r"  map1\.addLayer\(\{id:'streeheat'[^\n]*\n", "")
+RX(r"  map1\.addLayer\(\{id:'stree',[^\n]*\n", "")
+RX(r"  map1\.addLayer\(\{id:'tree',[^\n]*\n", "")
+R("map2.addSource('stree2',{type:'geojson',data:EMPTY});bindTrees(map2,'stree2',14.3);", "")
+RX(r"    map2\.addLayer\(\{id:'stree2'[^\n]*\n", "")
+R("vis('stree2',show.stree2);", "")
+R("const ST=(()=>{const o=D.stree.o,p=D.stree.p,", "const ST=(()=>{const o=[0,0],p=[],")
+R("const TI=(P.tiers||{})[p.c]||{},pct=", "const pct=")
+RX(r"  const ps=P\.site&&P\.site\[p\.id\],pl=[^\n]*\n", "")
+R("const planById=new Map(P.top.filter(", "const planById=new Map((P.top||[]).filter(")
+R("Route prefers cooler streets lined with proposed trees", "Route prefers cooler streets")
+RX(r"  \$\('m1'\)\.innerHTML=`.*?`;\n", "")
+# hidden route panel (Map 02, removed from view in v4): no proposed-tree wording left in the page
+R("        <li>🌳 shade stops: walker rests under proposed trees</li></ul></div>", "        </ul></div>")
+R("tree:{i:'🌳',l:'proposed shade tree',c:'#15803d'}", "tree:{i:'🌳',l:'tree',c:'#15803d'}")
+RX(r"    <div class=\"note\">🌳 shade stop = a proposed tree from Map 01.*?</div>`;", "    `;")
+
+# ---------- 2. Map 01: client weights + Land cover step ----------
+LCC_SW = "linear-gradient(90deg,#006400 0 33%,#fa0000 33% 66%,#b4b4b4 66%)"
+R("  {k:'prio',n:'=',t:'Cooling priority',d:'All four combined → where cooling is needed first',",
+  "  {k:'lcc',n:'5',t:'Land cover',d:'Vegetation, built-up, open land (Sentinel-2, 10 m)',w:P.weights.lcc,sw:'%s'},\n"
+  "  {k:'prio',n:'=',t:'Cooling priority',d:'All five combined → where cooling is needed first'," % LCC_SW)
+R("['sens','walk','shade','prio','pmi'].forEach(k=>map1.getLayer('ly-'+k)",
+  "['sens','walk','shade','lcc','prio','pmi'].forEach(k=>map1.getLayer('ly-'+k)")
+R(":k==='shade'?['interpolate',['linear'],['zoom'],9,1,16,0.95]:", ":k==='lcc'?0.6:k==='shade'?['interpolate',['linear'],['zoom'],9,1,16,0.95]:")
+R("  else if(x){const st=STEPS.find(z=>z.k===x);",
+  "  else if(x==='lcc')h=`<h4>Land cover (Sentinel-2)</h4>${[['#b4b4b4','Open land (bare, rock, sand)',1],['#fa0000','Built-up',1],['#006400','Vegetation',P.veg_score]].map(([c,l,v])=>`<div class=\"lg\"><span class=\"sw\" style=\"background:${c}\"></span>${l} · score ${fmt(v,2)}</div>`).join('')}`;\n"
+  "  else if(x){const st=STEPS.find(z=>z.k===x);")
+# click lookup: land cover score and shares
+R("e:L.e?dec(L.e):null,f:L.f?dec(L.f):null,", "e:L.e?dec(L.e):null,f:L.f?dec(L.f):null,l:L.l?dec(L.l):null,b:L.b?dec(L.b):null,q:L.q?dec(L.q):null,o:L.o?dec(L.o):null,")
+R("e:LK.e?LK.e[i]/100:0,f:LK.f?LK.f[i]/100:0}}", "e:LK.e?LK.e[i]/100:0,f:LK.f?LK.f[i]/100:0,l:LK.l?LK.l[i]/100:0,b:LK.b?LK.b[i]/100:0,q:LK.q?LK.q[i]/100:0,o:LK.o?LK.o[i]/100:0}}")
+R("['Missing shade',p.d*100,W.shade,'#a8a29e']];", "['Missing shade',p.d*100,W.shade,'#a8a29e'],['Land cover',p.l*100,W.lcc,'#fa0000']];")
+R("<div class=\"s\" style=\"margin-top:4px\">Tree canopy within 75 m: <b>${fmt(p.e*100,0)} %</b> (30 % = fully shaded)</div>`}",
+  "<div class=\"s\" style=\"margin-top:4px\">Tree canopy within 75 m: <b>${fmt(p.e*100,0)} %</b> (30 % = fully shaded)</div>"
+  "<div class=\"s\">Land cover here: built-up <b>${fmt(p.b*100,0)} %</b> · open land <b>${fmt(p.o*100,0)} %</b> · vegetation <b>${fmt(p.q*100,0)} %</b></div>`}")
+R("${bar('Missing shade',p.d,'#a8a29e')}`}", "${bar('Missing shade',p.d,'#a8a29e')}${bar('Land cover',p.l,'#fa0000')}`}")
+R("${bar('Missing shade',p.sh,'#a8a29e')}", "${bar('Missing shade',p.sh,'#a8a29e')}${bar('Land cover',p.lc,'#fa0000')}")
+# "Why these numbers?": weights + land cover source + checks against the land cover
+R("    <tr><td>Priority ${W.heat} / ${W.places} / ${W.walking} / ${W.shade}</td><td>Heat first, then where people stay, walk, and lack shade (planning weights)</td></tr>",
+  "    <tr><td>Weights ${W.heat} / ${W.places} / ${W.walking} / ${W.shade} / ${W.lcc}</td><td>Surface temperature, places people use, pedestrian movement, missing shade, land cover. Temperature + land cover = 60 %, so hot open land counts even where few people walk today</td></tr>\n"
+  "    <tr><td>Land cover</td><td>Sentinel-2, February 2026, 10 m, Random Forest (98.3 % cross-validated accuracy): vegetation, built-up, open land</td></tr>\n"
+  "    <tr><td>Vegetation score ${fmt(P.veg_score,2)}</td><td>Built-up and open land score 1. Vegetation scores lower: its measured surface heat is ${fmt(P.veg_score*100,0)} % of that of built-up and open land</td></tr>\n"
+  "    <tr><td>Check: heat map</td><td>The coolest heat classes are ${fmt(D.lulc.cool_veg,0)} % vegetation, the hottest ${fmt(D.lulc.hot_veg,0)} %: the temperature map agrees with the land cover</td></tr>\n"
+  "    <tr><td>Check: priority</td><td>Critical + Very High areas are ${fmt(D.lulc.hv_built,0)} % built-up and ${fmt(D.lulc.hv_veg,1)} % vegetation</td></tr>")
+
+# ---------- 3. Map 02 ----------
+# walkers: the same moving points at every zoom, no walking figures
+R("map2.addLayer({id:'heads',type:'circle',source:'heads',maxzoom:14.6,paint:{'circle-radius':['interpolate',['linear'],['zoom'],11,1.8,16,4.5],",
+  "map2.addLayer({id:'heads',type:'circle',source:'heads',paint:{'circle-radius':['interpolate',['linear'],['zoom'],11,1.8,16,4.5,19,6],")
+R("map2.addLayer({id:'heads-fig',type:'symbol',source:'heads',minzoom:14.5,", "map2.addLayer({id:'heads-fig',type:'symbol',source:'heads',minzoom:24,")
+# movement classes: one clear colour per class (gold -> deep indigo), High and Very High well apart
+R("const PMI_COL={1:'#ffd166',2:'#ec6a4c',3:'#a3307e',4:'#5b2a86',5:'#2a2350'};",
+  "const PMI_COL={1:'#ffd166',2:'#f4895f',3:'#d6456b',4:'#9a2f9e',5:'#2b1660'};")
+R("linear-gradient(90deg,#ffd166,#ec6a4c 25%,#a3307e 45%,#5b2a86 70%,#2a2350)",
+  "linear-gradient(90deg,#ffd166 0 20%,#f4895f 20% 40%,#d6456b 40% 60%,#9a2f9e 60% 80%,#2b1660 80%)", n=2)
+open(P, 'w', encoding='utf-8').write(s)
+print('ok v6')
