@@ -355,10 +355,10 @@ const HG=new Map(),HC=0.008;HX.forEach((h,i)=>{const k=Math.floor(h[0]/HC)+','+M
 function hexAt(lon,lat){let best=null,bd=1e9;const cx=Math.floor(lon/HC),cy=Math.floor(lat/HC);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){(HG.get((cx+a)+','+(cy+b))||[]).forEach(i=>{const h=HX[i],d=(h[0]-lon)**2+(h[1]-lat)**2;if(d<bd){bd=d;best=h}})}return bd<0.000034?best[2]:null}
 
 // priority lookup grid (EPSG:3857, ~90 m): heat class, places, walking, missing shade, priority, class
-const LK=(()=>{const L=D.look,dec=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0));return{gt:L.gt,w:L.shape[1],h:L.shape[0],h_:dec(L.h),s:dec(L.s),w_:dec(L.w),d:dec(L.d),p:dec(L.p),c:dec(L.c),e:L.e?dec(L.e):null,f:L.f?dec(L.f):null,l:L.l?dec(L.l):null,b:L.b?dec(L.b):null,q:L.q?dec(L.q):null,o:L.o?dec(L.o):null,rank:L.rank}})();
+const LK=(()=>{const L=D.look,raw=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0)),N=L.shape[0]*L.shape[1],IX=L.m?(()=>{const M=raw(L.m),ix=[];for(let i=0;i<N;i++)if(M[i>>3]&(128>>(i&7)))ix.push(i);return Int32Array.from(ix)})():null,dec=b=>{const v=raw(b);if(!IX)return v;const o=new Uint8Array(N).fill(255);for(let k=0;k<IX.length;k++)o[IX[k]]=v[k];return o};return{gt:L.gt,w:L.shape[1],h:L.shape[0],h_:dec(L.h),s:dec(L.s),w_:dec(L.w),d:dec(L.d),p:dec(L.p),c:dec(L.c),e:L.e?dec(L.e):null,f:L.f?dec(L.f):null,l:L.l?dec(L.l):null,b:L.b?dec(L.b):null,q:L.q?dec(L.q):null,o:L.o?dec(L.o):null,rank:L.rank}})();
 function lookAt(lon,lat){const x=lon*20037508.34/180,y=Math.log(Math.tan((90+lat)*Math.PI/360))*6378137;
   const c=Math.floor((x-LK.gt[0])/LK.gt[1]),r=Math.floor((y-LK.gt[2])/LK.gt[3]);if(c<0||r<0||c>=LK.w||r>=LK.h)return null;const i=r*LK.w+c;
-  if(LK.h_[i]===255||LK.h_[i]===0)return null;return{h:LK.h_[i],s:LK.s[i]/100,w:LK.w_[i]/100,d:LK.d[i]/100,p:LK.p[i],c:LK.c[i],e:LK.e?LK.e[i]/100:0,f:LK.f?LK.f[i]/100:0,l:LK.l?LK.l[i]/100:0,b:LK.b?LK.b[i]/100:0,q:LK.q?LK.q[i]/100:0,o:LK.o?LK.o[i]/100:0}}
+  if(LK.h_[i]===255||LK.h_[i]===0)return null;return{h:LK.h_[i],s:LK.s[i]/250,w:LK.w_[i]/250,d:LK.d[i]/250,p:LK.p[i],c:LK.c[i],e:LK.e?LK.e[i]/100:0,f:LK.f?LK.f[i]/250:0,l:LK.l?LK.l[i]/250:0,b:LK.b?LK.b[i]/100:0,q:LK.q?LK.q[i]/100:0,o:LK.o?LK.o[i]/100:0}}
 // layer-by-layer analysis
 const STEPS=[
   {k:'heat',n:'1',t:'Land surface temperature',d:'Measured from satellite, 30 m',w:P.weights.heat,sw:'linear-gradient(90deg,#5b5ea6,#9ec5e0,#fdbf86,#e35d5c,#b6244f)'},
@@ -551,8 +551,10 @@ renderLegend1();
 const SHOP_C=CAT.Shop.c;
 const SITES_ALL={type:'FeatureCollection',features:D.sites.features.map(f=>({type:'Feature',properties:{cat:f.properties.cat,name:f.properties.name||'',t:f.properties.t||'',src:f.properties.src||'OpenStreetMap'},geometry:f.geometry}))};
 // movement rank grid (90 m, lon/lat): 0 = no movement, 1..255 = rank
-const MG=D.mgrid?(()=>{const b=atob(D.mgrid.v),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return{...D.mgrid,u}})():null;
-function mvAt(lon,lat){if(!MG)return 0;const c=Math.floor((lon-MG.x0)/MG.dx),r=Math.floor((MG.y1-lat)/MG.dy);if(c<0||r<0||c>=MG.w||r>=MG.h)return 0;const v=MG.u[r*MG.w+c];return v?(v-1)/254:0}
+const MG=D.mgrid?(()=>{const g=D.mgrid,raw=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0)),M=raw(g.m),V=raw(g.v),K=raw(g.k),N=g.w*g.h,v=new Uint8Array(N),k=new Uint8Array(N);let j=0;for(let i=0;i<N;i++)if(M[i>>3]&(128>>(i&7))){v[i]=V[j];k[i]=K[j];j++}return{...g,v,k}})():null;
+function mvIdx(lon,lat){if(!MG)return -1;const x=lon*20037508.34/180,y=Math.log(Math.tan((90+lat)*Math.PI/360))*6378137,c=Math.floor((x-MG.gt[0])/MG.gt[1]),r=Math.floor((y-MG.gt[2])/MG.gt[3]);return(c<0||r<0||c>=MG.w||r>=MG.h)?-1:r*MG.w+c}
+function mvAt(lon,lat){const i=mvIdx(lon,lat);return i<0?0:MG.v[i]/100}
+function mvClsAt(lon,lat){const i=mvIdx(lon,lat);return i<0?0:MG.k[i]}
 const mvCls=v=>v<=0?0:v<0.40?1:v<0.65?2:v<0.85?3:v<0.95?4:5;
 function nearby(lon,lat,R){const o={};const kx=101200,ky=110900;for(const f of SITES_ALL.features){const c=f.geometry.coordinates,dx=(c[0]-lon)*kx,dy=(c[1]-lat)*ky;if(dx*dx+dy*dy<=R*R)o[f.properties.cat]=(o[f.properties.cat]||0)+1}return o}
 let map2=null,m2Ready=false,origin='h',T=15,playing=false,show={str:true,sites2:false,sM:false,sB:false,sL:false,sS:false,ctrips:true,umb2:false,stree2:false,cmin:false,trips:true,corr:true,catch:false,hex2:false,pmi:true,hot:false,pcnet:false,pc:false,pcp:false};
@@ -570,7 +572,7 @@ function initMap2(){if(map2)return;map2=mkMap('map2');
     map2.addLayer({id:'hex2',type:'fill',source:'zpmi',filter:['>=',['get','c'],2],layout:{visibility:'none'},paint:{'fill-color':['match',['get','c'],1,PMI_COL[1],2,PMI_COL[2],3,PMI_COL[3],4,PMI_COL[4],5,PMI_COL[5],'#000'],'fill-opacity':['interpolate',['linear'],['zoom'],10,0.7,13,0.5,16,0.25]}},'lbl');
     map2.addLayer({id:'hex2-3d',type:'fill-extrusion',source:'hex',layout:{visibility:'none'},filter:['>=',['get','pc'],2],paint:{'fill-extrusion-color':pc,'fill-extrusion-height':['*',['^',['get','p'],2.2],900],'fill-extrusion-opacity':['interpolate',['linear'],['zoom'],11,0.7,13.5,0.45,15,0.08]}},'lbl');
     if(D.layers.pmi){map2.addSource('pmi2',{type:'image',url:D.layers.pmi.img,coordinates:D.layers.pmi.co});
-      map2.addLayer({id:'pmi2',type:'raster',source:'pmi2',paint:{'raster-opacity':['interpolate',['linear'],['zoom'],10,0.85,14,0.7,16.5,0.4],'raster-fade-duration':0}},'lbl')}
+      map2.addLayer({id:'pmi2',type:'raster',source:'pmi2',paint:{'raster-opacity':['interpolate',['linear'],['zoom'],10,0.85,14,0.7,16.5,0.4],'raster-resampling':'nearest','raster-fade-duration':0}},'lbl')}
     map2.addLayer({id:'hot',type:'line',source:'hot',paint:{'line-color':'#ffd166','line-width':1.6,'line-dasharray':[2,1.5],'line-opacity':0.9}});
     map2.addLayer({id:'pcnet',type:'line',source:'pcnet',layout:{visibility:'none'},paint:{'line-color':['match',['get','w'],1,'#fde047','#c4b5fd'],'line-width':['interpolate',['linear'],['zoom'],13,0.5,18,2.5],'line-opacity':0.75}});
     map2.addLayer({id:'catch',type:'line',source:'catch',paint:{'line-width':['interpolate',['linear'],['zoom'],11,1,16,3.5],'line-opacity':0.9}});
@@ -608,7 +610,7 @@ function initMap2(){if(map2)return;map2=mkMap('map2');
     map2.on('click',e=>{
       if(routeMode){routeClick(e.lngLat);return}
       if(coolMode){coolClick(e.lngLat);return}
-      if(show.sites2){const on={Mosque:show.sM,Bus:show.sB,Mall:show.sL,Shop:show.sS};let best=null,bd=14;for(const f of SITES_ALL.features){if(!on[f.properties.cat])continue;const q=map2.project(f.geometry.coordinates),dd=Math.hypot(q.x-e.point.x,q.y-e.point.y);if(dd<bd){bd=dd;best=f}}if(best){const k=best.properties.cat,nm={Mosque:'Mosque',Bus:'Bus / rail station or stop',Mall:'Shopping mall',Shop:best.properties.t||'Shop / service'}[k];new maplibregl.Popup({maxWidth:'260px'}).setLngLat(best.geometry.coordinates).setHTML(`<div class="pp"><h5>${PI[k]} ${best.properties.name||nm}</h5><div class="s" style="color:${(CAT[k]||{c:SHOP_C}).c}">${nm}</div><div class="s">Source: ${best.properties.src}</div></div>`).addTo(map2);return}}const mv=mvAt(e.lngLat.lng,e.lngLat.lat),mc=mvCls(mv),nb=nearby(e.lngLat.lng,e.lngLat.lat,800),
+      if(show.sites2){const on={Mosque:show.sM,Bus:show.sB,Mall:show.sL,Shop:show.sS};let best=null,bd=14;for(const f of SITES_ALL.features){if(!on[f.properties.cat])continue;const q=map2.project(f.geometry.coordinates),dd=Math.hypot(q.x-e.point.x,q.y-e.point.y);if(dd<bd){bd=dd;best=f}}if(best){const k=best.properties.cat,nm={Mosque:'Mosque',Bus:'Bus / rail station or stop',Mall:'Shopping mall',Shop:best.properties.t||'Shop / service'}[k];new maplibregl.Popup({maxWidth:'260px'}).setLngLat(best.geometry.coordinates).setHTML(`<div class="pp"><h5>${PI[k]} ${best.properties.name||nm}</h5><div class="s" style="color:${(CAT[k]||{c:SHOP_C}).c}">${nm}</div><div class="s">Source: ${best.properties.src}</div></div>`).addTo(map2);return}}const mv=mvAt(e.lngLat.lng,e.lngLat.lat),mc=mvClsAt(e.lngLat.lng,e.lngLat.lat),nb=nearby(e.lngLat.lng,e.lngLat.lat,800),
         NL=[['Mosque','🕌','mosque'],['School','🏫','school'],['Bus','🚌','bus / rail stop'],['Mall','🛍','mall'],['Park','🌳','park'],['Shop','🛒','shop / hotel / service']],
         lst=NL.filter(([k])=>nb[k]).map(([k,i,l])=>`<div style="display:flex;justify-content:space-between"><span>${i} ${l}${nb[k]>1&&!l.includes('/')?'s':''}</span><b>${nb[k]}</b></div>`).join('');
       new maplibregl.Popup({maxWidth:'300px'}).setLngLat(e.lngLat).setHTML(`<div class="pp">${mc?`<h5>Pedestrian movement: <span style="color:${PMI_COL[mc]}">${PMI_LBL[mc]}</span></h5><div class="s">Busier than ${Math.round(mv*100)} % of the places with movement</div>`:'<h5>No pedestrian movement</h5><div class="s">No mosque, school, bus stop, mall, park or shop within a 10-minute walk</div>'}

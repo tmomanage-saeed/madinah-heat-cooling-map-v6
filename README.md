@@ -65,6 +65,14 @@ Every layer follows the real 30 m heat pixels, real streets and real buildings. 
 - **Where people walk** shows every OSM street (brightness = movement) plus the busy corridors, the same streets as Map 02.
 - **Click anywhere** to see the priority class, the five components, and the land cover share at that spot.
 
+## Cell-level accuracy (v6)
+- Every layer is drawn cell by cell (nearest, no smoothing or blending): priority, places, shade and Map 02 movement at 30 m; land cover at 10 m.
+- The click cards read the same 30 m cell as the colour under the cursor. Before v6 they read a 90 m sample, and on 14.9 % of cells the card class differed from the map colour.
+- Checked on every cell:
+  - Map 01: 895,341 cells, card class = map colour on all of them. The card's parts × weights − cut equal the cell's priority within 0.4 points (storage step 1/250).
+  - Map 02: 354,860 cells, popup class = map colour on all of them. The colour and the popup come from one class array.
+  - In the browser, 5,000 random clicks on each map gave 0 differences.
+
 ## Map 02: Pedestrian Movement
 - **Colour:** pedestrian movement v5, one colour per class: Very Low #FFD166, Low #F4895F, Medium #D6456B, High #9A2F9E, Very High #2B1660. No colour where nothing is within a 10-minute walk.
 - **Streets:** all 7,713 km of OSM streets inside the boundary, motorways excluded. Brighter means more movement.

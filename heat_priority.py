@@ -274,7 +274,7 @@ def corners(gt, shape):
     t = osr.CoordinateTransformation(m, WGS); h, w = shape
     xs = [gt[0], gt[0] + w * gt[1]]; ys = [gt[3], gt[3] + h * gt[5]]
     c = [t.TransformPoint(xs[0], ys[0]), t.TransformPoint(xs[1], ys[0]), t.TransformPoint(xs[1], ys[1]), t.TransformPoint(xs[0], ys[1])]
-    return [[round(p[0], 6), round(p[1], 6)] for p in c]
+    return [[round(p[0], 9), round(p[1], 9)] for p in c]
 def hex2rgb(h): h = h.lstrip('#'); return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
 def png(rgba):
     h, w, _ = rgba.shape
@@ -333,9 +333,9 @@ for k, arr, stops in [
     ("walk", Wk, [(0, "#fef9c3", 0), (0.05, "#fde68a", 90), (0.4, "#f59e0b", 190), (1, "#b45309", 240)]),
     ("shade", D, [(0, "#e7e5e4", 0), (0.3, "#d6d3d1", 60), (0.7, "#a8a29e", 170), (1, "#57534e", 225)])]:
     if k == "shade":
-        a, gt2 = warp(np.where(inside, arr, -1), "bilinear", FINE); im = ramp(a, a >= 0, stops); im[CUT, 3] = 0
+        a, gt2 = warp(np.where(inside, arr, -1), "near", FINE); im = ramp(a, a >= 0, stops); im[CUT, 3] = 0
     else:
-        a, gt2 = warp(np.where(inside, arr, -1), "bilinear"); im = ramp(a, a >= 0, stops)
+        a, gt2 = warp(np.where(inside, arr, -1), "near"); im = ramp(a, a >= 0, stops)   # v6: each 30 m cell drawn with its own value
     layers[k] = {"img": png(im), "co": corners(gt2, a.shape)}
 # Land cover layer: the 10 m Sentinel-2 classes inside the boundary (vegetation / built-up / open land)
 LCC_COL = {1: "#006400", 2: "#fa0000", 3: "#b4b4b4"}   # ESA WorldCover palette (client): tree cover, built-up, bare
@@ -347,20 +347,21 @@ for c_, col in LCC_COL.items():
 layers["lcc"] = {"img": png(im), "co": corners(gtF, L10.shape)}
 for k, v in layers.items(): log(f"  layer {k}: {len(v['img']) / 1e6:.2f} MB")
 
-# click lookup grid (~90 m, EPSG:3857): heat class, places, walking, missing shade, priority, class
-LOOK = 3
-def look(arr, res):
-    a, g = warp(np.where(inside, arr, -1), res)
-    return a[::LOOK, ::LOOK], g
-lk = {}
-for k, arr, sc_, res in [("h", heat, 1, "near"), ("s", S, 100, "bilinear"), ("w", Wk, 100, "bilinear"),
-                         ("d", D, 100, "bilinear"), ("p", P, 250, "bilinear"), ("c", C, 1, "near"),
-                         ("e", np.maximum(can_share, gshare), 100, "bilinear"), ("f", FC, 100, "bilinear"),
-                         ("l", LCR, 100, "bilinear"), ("b", BLT, 100, "bilinear"), ("q", VEG, 100, "bilinear"), ("o", OTH, 100, "bilinear")]:
-    a, g = look(arr, res)
+# click lookup grid (v6): every 30 m cell, nearest = the cell's own value, on exactly the grid of the "prio" layer,
+# so the click card always describes the cell whose colour is under the cursor. Only cells inside the heat map are
+# stored (bit mask + values in mask order) to keep the page small.
+lk = {}; _msk = None
+# the score parts (s, w, d, f, l) and the priority p are stored in 1/250 steps so the click card adds up to the cell's score
+for k, arr, sc_ in [("h", heat, 1), ("s", S, 250), ("w", Wk, 250), ("d", D, 250), ("p", P, 250), ("c", C, 1),
+                    ("e", np.maximum(can_share, gshare), 100), ("f", FC, 250), ("l", LCR, 250), ("b", BLT, 100), ("q", VEG, 100), ("o", OTH, 100)]:
+    a, g = warp(np.where(inside, arr, -1), "near")
+    if _msk is None:
+        _msk = a >= 0; assert a.shape == cw.shape and tuple(g) == tuple(gt), "lookup grid != prio layer grid"
     b = np.where(a < 0, 255, np.clip(np.round(a * sc_), 0, 254)).astype(np.uint8)
-    lk[k] = base64.b64encode(b.tobytes()).decode()
-lk_gt = [g[0], g[1] * LOOK, g[3], g[5] * LOOK]; lk_shape = list(a.shape)
+    lk[k] = base64.b64encode(b[_msk].tobytes()).decode()
+lk["m"] = base64.b64encode(np.packbits(_msk.ravel()).tobytes()).decode()
+lk_gt = [g[0], g[1], g[3], g[5]]; lk_shape = list(a.shape)
+log(f"  lookup grid {lk_shape} at 30 m, {int(_msk.sum())} cells, {sum(len(v) for v in lk.values()) / 1e6:.1f} MB")
 rank = [round(float(x) * 250) for x in np.percentile(sP, np.arange(0, 101))]
 
 # ---------------- web data ----------------

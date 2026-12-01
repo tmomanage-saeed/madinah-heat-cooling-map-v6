@@ -24,21 +24,25 @@ def ras(layer, attr=None):
 mask = ras("Madinah_City_Boundary") > 0
 # v5: movement rank from movement_v5.py (destinations within an 800 m walk, on streets); light 30 m smoothing for display
 R = np.load(os.path.join(H, "movement_rank_30m.npy")); assert R.shape == mask.shape
-v = np.where(R > 0, np.clip(gaussian_filter(R, 1.0), 0.001, 1), 0)
+# v6: no smoothing; every 30 m cell is drawn with its own movement rank (the value Map 01 uses)
+v = np.where(R > 0, np.clip(R, 0.001, 1), 0)
 valid = mask & (R > 0)
 # PMI colours (Very Low -> Very High) as a continuous ramp
 # colours reversed on client request (Very Low = gold, Very High = deep purple); opacity still rises with movement
 # v6: one clear colour per class, changing at the class breaks (rank 0.40 / 0.65 / 0.85 / 0.95) so that
 # High (#9a2f9e) and Very High (#2b1660) are easy to tell apart (client request 1 Dec 2026)
-stops = [(0.0, "#ffd166", 0), (0.06, "#ffd166", 160), (0.38, "#ffd166", 170), (0.42, "#f4895f", 180), (0.63, "#f4895f", 185),
-         (0.67, "#d6456b", 195), (0.83, "#d6456b", 205), (0.87, "#9a2f9e", 220), (0.935, "#9a2f9e", 225), (0.965, "#2b1660", 240), (1.0, "#2b1660", 245)]
+# class of every cell, computed once and used for both the colour and the click popup (breaks = movement_v5.py classes)
+BRK = [0.40, 0.65, 0.85, 0.95]
+PAL = {1: "#ffd166", 2: "#f4895f", 3: "#d6456b", 4: "#9a2f9e", 5: "#2b1660"}
+stops = [(0.0, "#ffd166", 0), (0.06, "#ffd166", 160), (0.40, "#ffd166", 175), (0.65, "#ffd166", 190), (0.85, "#ffd166", 215), (1.0, "#ffd166", 245)]   # opacity only
 rgb = lambda h: [int(h[i:i + 2], 16) for i in (1, 3, 5)]
 xs = [s[0] for s in stops]
 src = mem(); src.GetRasterBand(1).WriteArray(np.where(valid, v, -1).astype(np.float32))
-w = gdal.Warp("", src, format="MEM", dstSRS="EPSG:3857", resampleAlg="bilinear", xRes=PIX, yRes=PIX, srcNodata=-1, dstNodata=-1)
+w = gdal.Warp("", src, format="MEM", dstSRS="EPSG:3857", resampleAlg="near", xRes=PIX, yRes=PIX, srcNodata=-1, dstNodata=-1)
 a = w.GetRasterBand(1).ReadAsArray(); gt = w.GetGeoTransform()
 out = np.zeros(a.shape + (4,), np.uint8)
-for ch in range(3): out[..., ch] = np.interp(a, xs, [rgb(s[1])[ch] for s in stops])
+K = np.where(a > 0, np.digitize(a, BRK) + 1, 0).astype(np.uint8)
+for k_, h_ in PAL.items(): out[K == k_, :3] = rgb(h_)
 out[..., 3] = np.where(a >= 0, np.interp(a, xs, [s[2] for s in stops]), 0)
 m = gdal.GetDriverByName("MEM").Create("", a.shape[1], a.shape[0], 4, gdal.GDT_Byte)
 for i in range(4): m.GetRasterBand(i + 1).WriteArray(out[..., i])
@@ -48,17 +52,18 @@ merc = osr.SpatialReference(); merc.ImportFromEPSG(3857); merc.SetAxisMappingStr
 wgs = osr.SpatialReference(); wgs.ImportFromEPSG(4326); wgs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
 t = osr.CoordinateTransformation(merc, wgs); h_, w_ = a.shape
 xa, xb, ya, yb = gt[0], gt[0] + w_ * gt[1], gt[3], gt[3] + h_ * gt[5]
-co = [[round(p[0], 6), round(p[1], 6)] for p in (t.TransformPoint(xa, ya), t.TransformPoint(xb, ya), t.TransformPoint(xb, yb), t.TransformPoint(xa, yb))]
+co = [[round(p[0], 9), round(p[1], 9)] for p in (t.TransformPoint(xa, ya), t.TransformPoint(xb, ya), t.TransformPoint(xb, yb), t.TransformPoint(xa, yb))]
 d = json.load(open(OUT, encoding="utf-8"))
 d["layers"]["pmi"] = {"img": "data:image/png;base64," + base64.b64encode(b).decode(), "co": co}
-# v5 extras: Overture points, hotspot numbers, and a 90 m lon/lat grid of the movement rank for the click popup
+# v5 extras: Overture points, hotspot numbers
 mv = json.load(open(os.path.join(H, "movement_v5.json"), encoding="utf-8"))
 d["places_v5"] = mv["extra"]
 d["stats"]["hot_km2"] = mv["hot_km2"]; d["stats"]["hot_n"] = mv["hot_n"]; d["stats"]["move_none_km2"] = mv["none_km2"]
-rs = mem(); rs.GetRasterBand(1).WriteArray(np.where(mask, R, -1).astype(np.float32))
-g9 = gdal.Warp("", rs, format="MEM", dstSRS="EPSG:4326", resampleAlg="max", xRes=0.0009, yRes=0.0009, srcNodata=-1, dstNodata=-1)
-a9 = g9.GetRasterBand(1).ReadAsArray(); t9 = g9.GetGeoTransform()
-u8 = np.where(a9 > 0, np.clip(np.round(a9 * 254) + 1, 1, 255), 0).astype(np.uint8)
-d["mgrid"] = {"x0": t9[0], "y1": t9[3], "dx": t9[1], "dy": -t9[5], "w": int(a9.shape[1]), "h": int(a9.shape[0]), "v": base64.b64encode(u8.tobytes()).decode()}
+# click grid (v6): the same 30 m EPSG:3857 cells as the colour image, stored for cells with movement only
+_m = a > 0
+pct = np.clip(np.floor(a[_m] * 100), 0, 100).astype(np.uint8)          # "busier than x %" of the places with movement
+d["mgrid"] = {"gt": [gt[0], gt[1], gt[3], gt[5]], "w": int(a.shape[1]), "h": int(a.shape[0]),
+              "m": base64.b64encode(np.packbits(_m.ravel()).tobytes()).decode(),
+              "v": base64.b64encode(pct.tobytes()).decode(), "k": base64.b64encode(K[_m].tobytes()).decode()}
 json.dump(d, open(OUT, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 print("pmi layer", round(len(b) / 1e3), "KB", "valid km2", round(valid.sum() * PIX * PIX / 1e6))

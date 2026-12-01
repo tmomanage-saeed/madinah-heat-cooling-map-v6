@@ -60,7 +60,8 @@ R("  else if(x){const st=STEPS.find(z=>z.k===x);",
   "  else if(x){const st=STEPS.find(z=>z.k===x);")
 # click lookup: land cover score and shares
 R("e:L.e?dec(L.e):null,f:L.f?dec(L.f):null,", "e:L.e?dec(L.e):null,f:L.f?dec(L.f):null,l:L.l?dec(L.l):null,b:L.b?dec(L.b):null,q:L.q?dec(L.q):null,o:L.o?dec(L.o):null,")
-R("e:LK.e?LK.e[i]/100:0,f:LK.f?LK.f[i]/100:0}}", "e:LK.e?LK.e[i]/100:0,f:LK.f?LK.f[i]/100:0,l:LK.l?LK.l[i]/100:0,b:LK.b?LK.b[i]/100:0,q:LK.q?LK.q[i]/100:0,o:LK.o?LK.o[i]/100:0}}")
+R("return{h:LK.h_[i],s:LK.s[i]/100,w:LK.w_[i]/100,d:LK.d[i]/100,p:LK.p[i],c:LK.c[i],e:LK.e?LK.e[i]/100:0,f:LK.f?LK.f[i]/100:0}}",
+  "return{h:LK.h_[i],s:LK.s[i]/250,w:LK.w_[i]/250,d:LK.d[i]/250,p:LK.p[i],c:LK.c[i],e:LK.e?LK.e[i]/100:0,f:LK.f?LK.f[i]/250:0,l:LK.l?LK.l[i]/250:0,b:LK.b?LK.b[i]/100:0,q:LK.q?LK.q[i]/100:0,o:LK.o?LK.o[i]/100:0}}")
 R("['Missing shade',p.d*100,W.shade,'#a8a29e']];", "['Missing shade',p.d*100,W.shade,'#a8a29e'],['Land cover',p.l*100,W.lcc,'#fa0000']];")
 R("<div class=\"s\" style=\"margin-top:4px\">Tree canopy within 75 m: <b>${fmt(p.e*100,0)} %</b> (30 % = fully shaded)</div>`}",
   "<div class=\"s\" style=\"margin-top:4px\">Tree canopy within 75 m: <b>${fmt(p.e*100,0)} %</b> (30 % = fully shaded)</div>"
@@ -77,6 +78,26 @@ R("    <tr><td>Priority ${W.heat} / ${W.places} / ${W.walking} / ${W.shade}</td>
 
 # click card: the cut covers trees and vegetation
 R("<tr><td>🌲 Cut: existing canopy ${fmt(p.f*100,0)} % of this spot</td>", "<tr><td>🌳 Cut: already green (trees + vegetation) ${fmt(p.f*100,0)} % of this spot</td>")
+
+# ---------- cell-exact click lookups (v6) ----------
+# Map 01: the lookup grid is the 30 m grid of the priority layer; only cells inside the heat map are stored
+# (bit mask "m" + values in mask order). They are expanded here to full arrays, 255 = outside.
+R("const LK=(()=>{const L=D.look,dec=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0));return{",
+  "const LK=(()=>{const L=D.look,raw=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0)),N=L.shape[0]*L.shape[1],"
+  "IX=L.m?(()=>{const M=raw(L.m),ix=[];for(let i=0;i<N;i++)if(M[i>>3]&(128>>(i&7)))ix.push(i);return Int32Array.from(ix)})():null,"
+  "dec=b=>{const v=raw(b);if(!IX)return v;const o=new Uint8Array(N).fill(255);for(let k=0;k<IX.length;k++)o[IX[k]]=v[k];return o};return{")
+# Map 02: movement class and percentile of the exact 30 m cell of the colour image (same class array as the colours)
+R("const MG=D.mgrid?(()=>{const b=atob(D.mgrid.v),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return{...D.mgrid,u}})():null;",
+  "const MG=D.mgrid?(()=>{const g=D.mgrid,raw=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0)),M=raw(g.m),V=raw(g.v),K=raw(g.k),N=g.w*g.h,v=new Uint8Array(N),k=new Uint8Array(N);"
+  "let j=0;for(let i=0;i<N;i++)if(M[i>>3]&(128>>(i&7))){v[i]=V[j];k[i]=K[j];j++}return{...g,v,k}})():null;")
+R("function mvAt(lon,lat){if(!MG)return 0;const c=Math.floor((lon-MG.x0)/MG.dx),r=Math.floor((MG.y1-lat)/MG.dy);if(c<0||r<0||c>=MG.w||r>=MG.h)return 0;const v=MG.u[r*MG.w+c];return v?(v-1)/254:0}",
+  "function mvIdx(lon,lat){if(!MG)return -1;const x=lon*20037508.34/180,y=Math.log(Math.tan((90+lat)*Math.PI/360))*6378137,c=Math.floor((x-MG.gt[0])/MG.gt[1]),r=Math.floor((y-MG.gt[2])/MG.gt[3]);return(c<0||r<0||c>=MG.w||r>=MG.h)?-1:r*MG.w+c}\n"
+  "function mvAt(lon,lat){const i=mvIdx(lon,lat);return i<0?0:MG.v[i]/100}\n"
+  "function mvClsAt(lon,lat){const i=mvIdx(lon,lat);return i<0?0:MG.k[i]}")
+R("const mv=mvAt(e.lngLat.lng,e.lngLat.lat),mc=mvCls(mv),", "const mv=mvAt(e.lngLat.lng,e.lngLat.lat),mc=mvClsAt(e.lngLat.lng,e.lngLat.lat),")
+# Map 02 colour layer drawn cell by cell (no blending between cells)
+R("id:'pmi2',type:'raster',source:'pmi2',paint:{'raster-opacity':['interpolate',['linear'],['zoom'],10,0.85,14,0.7,16.5,0.4],'raster-fade-duration':0}}",
+  "id:'pmi2',type:'raster',source:'pmi2',paint:{'raster-opacity':['interpolate',['linear'],['zoom'],10,0.85,14,0.7,16.5,0.4],'raster-resampling':'nearest','raster-fade-duration':0}}")
 
 # ---------- 3. Map 02 ----------
 # walkers: the same moving points at every zoom, no walking figures
