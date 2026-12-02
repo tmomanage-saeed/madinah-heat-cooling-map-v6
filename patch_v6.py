@@ -116,6 +116,8 @@ R("linear-gradient(90deg,#ffd166,#ec6a4c 25%,#a3307e 45%,#5b2a86 70%,#2a2350)",
 a = s.index("const STEPS=[\n") + len("const STEPS=[\n"); b = s.index("];", a)
 _by = {re.search(r"\{k:'(\w+)'", l).group(1): l.rstrip().rstrip(',') for l in s[a:b].split("\n") if l.strip()}
 _order = ['heat', 'lcc', 'sens', 'walk', 'shade', 'prio']
+# client (1 Dec 2026): Layer by layer shown as Land cover -> Places -> Walk -> LST -> Missing shade -> Cooling priority
+_order = ['lcc', 'sens', 'walk', 'heat', 'shade', 'prio']
 assert sorted(_by) == sorted(_order), _by.keys()
 s = s[:a] + ",\n".join(re.sub(r"n:'[^']*'", "n:'%s'" % ('=' if k == 'prio' else i + 1), _by[k], count=1) for i, k in enumerate(_order)) + s[b:]
 # click card calculation table
@@ -160,6 +162,38 @@ R("function cpFormula(p){", "function cpValue(p){const W=P.weights,v=[(p.h-1)/6,
 R("\n   ${cpFormula(p)}`}", "<div class=\"s\">CP = 0.35T + 0.25L + 0.15P + 0.15M + 0.10S = <b>${fmt(cpValue(p),1)}</b></div>\n   ${bar('Land surface temp.',(p.h-1)/6,HEAT_COL[p.h])}${bar('Land cover',p.l,'#fa0000')}${bar('Places people use',p.s,'#22d3ee')}${bar('People walking here',p.w,'#ec6a4c')}${bar('Missing shade',p.d,'#a8a29e')}`}")
 R("new maplibregl.Popup({maxWidth:'400px'}).setLngLat(e.lngLat)", "new maplibregl.Popup({maxWidth:'330px'}).setLngLat(e.lngLat)")
 R("axWidth:'400px'}).setLngLat(s.c)", "axWidth:'330px'}).setLngLat(s.c)")
+
+# client (2 Dec 2026): Map 02 walkers become walking people when zoomed in (points stay at small scale).
+# 8-frame walk cycle (legs, knees, arm swing, body bob), the frame is set by the distance walked (one cycle = 1.3 m,
+# two steps), so legs move in step with the ground speed; each figure faces the way it walks on screen (map bearing
+# included). Gold = walking to the Haram, cyan = walking in the city (same colours as the points).
+RX(r"function addPedIcons\(m\)\{.*?\n(?=function exploreCool)", r"""function addPedIcons(m){const W=40,H=64,N=8,c='#fff7d6',glow='#ffd166';
+  [0,1].forEach(d=>{for(let k=0;k<N;k++){const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+    if(d){x.translate(W,0);x.scale(-1,1)}
+    const ph=2*Math.PI*k/N,s=Math.sin(ph),c0=Math.cos(ph),hx=19,hy=36+1.4*Math.abs(s),sx=hx+1.6,sy=hy-15;
+    x.lineCap='round';x.lineJoin='round';x.shadowColor=glow;x.shadowBlur=6;
+    const leg=(g,al)=>{const a=0.5*g*s,bend=g*c0>0?0.75*Math.abs(c0):0.08,kx=hx+12*Math.sin(a),ky=hy+12*Math.cos(a),fx=kx+12*Math.sin(a-bend),fy=ky+12*Math.cos(a-bend);
+      x.globalAlpha=al;x.strokeStyle=c;x.lineWidth=4.2;x.beginPath();x.moveTo(hx,hy);x.lineTo(kx,ky);x.lineTo(fx,fy);x.lineTo(fx+3.2,fy);x.stroke()};
+    const arm=(g,al)=>{const b=-0.45*g*s,ex=sx+8*Math.sin(b),ey=sy+8*Math.cos(b),wx=ex+7*Math.sin(b+0.55),wy=ey+7*Math.cos(b+0.55);
+      x.globalAlpha=al;x.strokeStyle=c;x.lineWidth=3.4;x.beginPath();x.moveTo(sx,sy);x.lineTo(ex,ey);x.lineTo(wx,wy);x.stroke()};
+    leg(-1,0.55);arm(-1,0.55);
+    x.globalAlpha=1;x.strokeStyle=c;x.lineWidth=5;x.beginPath();x.moveTo(hx,hy);x.lineTo(sx,sy-1);x.stroke();
+    x.fillStyle=c;x.beginPath();x.arc(sx+1,sy-7,5.2,0,7);x.fill();
+    leg(1,1);arm(1,1);
+    m.addImage(`w${d}${k}`,{width:W,height:H,data:x.getImageData(0,0,W,H).data},{pixelRatio:2})}})}
+""")
+R("map2.addLayer({id:'heads',type:'circle',source:'heads',paint:{'circle-radius':['interpolate',['linear'],['zoom'],11,1.8,16,4.5,19,6],'circle-color':['match',['get','h'],1,'#cffafe','#fff7d6'],'circle-blur':0.3}});",
+  "map2.addLayer({id:'heads',type:'circle',source:'heads',maxzoom:16.3,paint:{'circle-radius':['interpolate',['linear'],['zoom'],11,1.8,16,4.5,19,6],'circle-color':['match',['get','h'],1,'#cffafe','#fff7d6'],'circle-blur':0.3,'circle-opacity':['interpolate',['linear'],['zoom'],15.6,1,16.2,0]}});")
+R("map2.addLayer({id:'heads-fig',type:'symbol',source:'heads',minzoom:24,layout:{'icon-image':['match',['get','g'],0,'ped0','ped1'],'icon-size':['interpolate',['linear'],['zoom'],14.5,0.45,18,0.9],'icon-allow-overlap':true,'icon-anchor':'bottom'}});",
+  "map2.addLayer({id:'heads-fig',type:'symbol',source:'heads',minzoom:15.6,layout:{'icon-image':['concat','w',['to-string',['get','d']],['to-string',['get','k']]],'icon-size':['interpolate',['linear'],['zoom'],15.6,0.5,18,0.9,20,1.3],'icon-allow-overlap':true,'icon-ignore-placement':true,'icon-anchor':'bottom','icon-rotation-alignment':'viewport','icon-pitch-alignment':'viewport'},paint:{'icon-opacity':['interpolate',['linear'],['zoom'],15.6,0,16.2,1]}});")
+# walk-cycle frame from distance walked + facing on screen (kept per walker unless clearly reversed, no flicker)
+R("const one=(tr,cyc,dst)=>{const s=(clock+tr.off)%(tr.dur+cyc);if(s>tr.dur)return;const f1=posAt(tr,s),f0=posAt(tr,Math.max(0,s-TRAIL));",
+  "const br=map2.getBearing()*Math.PI/180,cb=Math.cos(br),sb=Math.sin(br);\n  const one=(tr,cyc,dst)=>{const s=(clock+tr.off)%(tr.dur+cyc);if(s>tr.dur)return;const f1=posAt(tr,s),f0=posAt(tr,Math.max(0,s-TRAIL));")
+R("heads.push({type:'Feature',properties:{g:Math.floor(s/0.9)%2,h:tr.h},geometry:{type:'Point',coordinates:h}})};",
+  "const hb=interp(tr,posAt(tr,Math.max(0,s-3))),ddx=(h[0]-hb[0])*Math.cos(h[1]*Math.PI/180),ddy=h[1]-hb[1],scx=ddx*cb-ddy*sb,nv=Math.hypot(ddx,ddy);\n    if(nv>0&&Math.abs(scx)>0.3*nv)tr.d=scx<0?1:0;\n    heads.push({type:'Feature',properties:{h:tr.h,d:tr.d||0,k:Math.floor(s*SPEED_MS/1.3*8)%8},geometry:{type:'Point',coordinates:h}})};")
+
+# client: walking figures at real walking speed (the simulation runs SPEED x real time; zoomed in it is slowed to 1x)
+R("zf=Math.max(0.1,Math.min(1.6,Math.pow(2,-(z-13)*0.9)))", "zf=z>=15.6?1/SPEED:Math.max(0.1,Math.min(1.6,Math.pow(2,-(z-13)*0.9)))")
 
 # client: "Land cover" is called "Land cover classification" everywhere in the page
 _n = s.count("Land cover") + s.count("land cover")
