@@ -195,6 +195,16 @@ R("heads.push({type:'Feature',properties:{g:Math.floor(s/0.9)%2,h:tr.h},geometry
 # client: walking figures at real walking speed (the simulation runs SPEED x real time; zoomed in it is slowed to 1x)
 R("zf=Math.max(0.1,Math.min(1.6,Math.pow(2,-(z-13)*0.9)))", "zf=z>=15.6?1/SPEED:Math.max(0.1,Math.min(1.6,Math.pow(2,-(z-13)*0.9)))")
 
+# client (3 Dec 2026): Map 02 "Schools" layer (after Mosques, off by default), same behaviour as the other place layers
+R("sites2:false,sM:false,sB:false,", "sites2:false,sM:false,sC:false,sB:false,")
+R("['sM','Mosques'],['sB','Bus / rail stations & stops']", "['sM','Mosques'],['sC','Schools'],['sB','Bus / rail stations & stops']")
+R("const c=[show.sM&&'Mosque',show.sB&&'Bus',", "const c=[show.sM&&'Mosque',show.sC&&'School',show.sB&&'Bus',")
+R("const SCOL=['match',['get','cat'],'Mosque',CAT.Mosque.c,'Bus',", "const SCOL=['match',['get','cat'],'Mosque',CAT.Mosque.c,'School',CAT.School.c,'Bus',")
+R("const on={Mosque:show.sM,Bus:show.sB,", "const on={Mosque:show.sM,School:show.sC,Bus:show.sB,")
+R("nm={Mosque:'Mosque',Bus:'Bus / rail station or stop',", "nm={Mosque:'Mosque',School:'School',Bus:'Bus / rail station or stop',")
+R("${show.sB?`<div class=\"lg\"><span class=\"sw c\" style=\"background:${CAT.Bus.c};border:1.5px solid #fff\"></span>Bus / rail station &amp; stop</div>`:''}",
+  "${show.sC?`<div class=\"lg\"><span class=\"sw c\" style=\"background:${CAT.School.c};border:1.5px solid #fff\"></span>School</div>`:''}${show.sB?`<div class=\"lg\"><span class=\"sw c\" style=\"background:${CAT.Bus.c};border:1.5px solid #fff\"></span>Bus / rail station &amp; stop</div>`:''}")
+
 # client: "Land cover" is called "Land cover classification" everywhere in the page
 _n = s.count("Land cover") + s.count("land cover")
 s = s.replace("Land cover classification", "\x00").replace("Land cover", "Land cover classification").replace("land cover", "land cover classification").replace("\x00", "Land cover classification")
